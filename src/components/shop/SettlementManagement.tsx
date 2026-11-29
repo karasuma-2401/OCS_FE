@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Banknote, Check, CheckCircle2, Clock3, FileCheck2, RefreshCw, Search, Send, Wallet, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, Banknote, Check, CheckCircle2, Clock3, FileCheck2, List, Receipt, RefreshCw, Search, Send, Wallet, X } from 'lucide-react';
 import { settlementsApi, type Payout, type PayoutHistory, type SettlementContract, type SettlementLine, type SettlementPreview } from '@/api/settlements';
 import { parseProblemDetails } from '@/api/auth';
 import { useAuth } from '@/context/AuthContext';
@@ -764,17 +764,77 @@ export function SettlementManagement() {
         )}
       </div>
 
+      {/* Folder Tab Navigation (Image 2 Style) */}
+      <div className="flex items-end pl-2 sm:pl-3 relative z-10 -mb-px overflow-x-auto no-scrollbar" role="tablist" aria-label="Chức năng quyết toán">
+        {/* Tab 1: Hợp đồng & lập quyết toán */}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'contracts'}
+          onClick={() => setView('contracts')}
+          className={`group relative inline-flex items-center gap-2 px-4 sm:px-6 py-3 sm:py-3.5 focus:outline-none transition-all select-none shrink-0 cursor-pointer ${
+            view === 'contracts' ? 'z-20' : 'z-10'
+          }`}
+        >
+          {view === 'contracts' ? (
+            <div className="absolute inset-0 rounded-tl-2xl bg-paper border-t border-l border-brand-lavender/40">
+              <div className="absolute top-0 -right-4 h-full w-5 origin-bottom-left -skew-x-[18deg] rounded-tr-xl bg-paper border-t border-r border-brand-lavender/40" />
+              <div className="absolute -bottom-1 left-0 right-[-14px] h-2 bg-paper z-30" />
+            </div>
+          ) : (
+            <div className="absolute inset-0 rounded-tl-2xl bg-surface-subtle/50 border-t border-l border-border/80 group-hover:bg-white/80 transition-colors">
+              <div className="absolute top-0 -right-4 h-full w-5 origin-bottom-left -skew-x-[18deg] rounded-tr-xl bg-surface-subtle/50 border-t border-r border-border/80 group-hover:bg-white/80 transition-colors" />
+            </div>
+          )}
+          <span className={`relative z-30 flex items-center gap-2 text-xs sm:text-sm transition-colors ${
+            view === 'contracts' ? 'font-bold text-brand-ink' : 'font-medium text-muted group-hover:text-ink'
+          }`}>
+            <List size={17} className={view === 'contracts' ? 'text-brand-ink' : 'text-muted group-hover:text-ink'} />
+            <span>Hợp đồng & lập quyết toán</span>
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors shadow-xs ${
+              view === 'contracts' ? 'bg-brand-ink text-white' : 'bg-border/60 text-text-secondary group-hover:bg-border'
+            }`}>
+              {contracts.length}
+            </span>
+          </span>
+        </button>
+
+        <div className="w-5 sm:w-6 shrink-0" />
+
+        {/* Tab 2: Danh sách lệnh chi */}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'payouts'}
+          onClick={() => setView('payouts')}
+          className={`group relative inline-flex items-center gap-2 px-4 sm:px-6 py-3 sm:py-3.5 focus:outline-none transition-all select-none shrink-0 cursor-pointer ${
+            view === 'payouts' ? 'z-20' : 'z-10'
+          }`}
+        >
+          {view === 'payouts' ? (
+            <div className="absolute inset-0 origin-bottom transform -skew-x-[18deg] rounded-t-xl bg-paper border-t border-x border-brand-lavender/40">
+              <div className="absolute -bottom-1 left-[-2px] right-[-2px] h-2 bg-paper z-30" />
+            </div>
+          ) : (
+            <div className="absolute inset-0 origin-bottom transform -skew-x-[18deg] rounded-t-xl bg-surface-subtle/50 border-t border-x border-border/80 group-hover:bg-white/80 transition-colors" />
+          )}
+          <span className={`relative z-30 flex items-center gap-2 text-xs sm:text-sm transition-colors ${
+            view === 'payouts' ? 'font-bold text-brand-ink' : 'font-medium text-muted group-hover:text-ink'
+          }`}>
+            <Receipt size={17} className={view === 'payouts' ? 'text-brand-ink' : 'text-muted group-hover:text-ink'} />
+            <span>Danh sách lệnh chi</span>
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors shadow-xs ${
+              view === 'payouts' ? 'bg-brand-ink text-white' : 'bg-border/60 text-text-secondary group-hover:bg-border'
+            }`}>
+              {payouts.length}
+            </span>
+          </span>
+        </button>
+      </div>
+
       <Card
-        title={view === 'contracts' ? 'Hợp đồng & điều kiện quyết toán' : 'Danh sách lệnh chi'}
+        className={view === 'contracts' ? '!rounded-tl-none' : ''}
       >
-        <div className="mb-4 flex flex-wrap gap-1 border-b border-border" role="tablist" aria-label="Chức năng quyết toán">
-          <button type="button" role="tab" aria-selected={view === 'contracts'} onClick={() => setView('contracts')} className={'border-b-2 px-4 py-3 text-sm font-semibold ' + (view === 'contracts' ? 'border-brand-pink text-brand-ink' : 'border-transparent text-muted hover:text-brand-highlight')}>
-            Hợp đồng & lập quyết toán ({contracts.length})
-          </button>
-          <button type="button" role="tab" aria-selected={view === 'payouts'} onClick={() => setView('payouts')} className={'border-b-2 px-4 py-3 text-sm font-semibold ' + (view === 'payouts' ? 'border-brand-pink text-brand-ink' : 'border-transparent text-muted hover:text-brand-highlight')}>
-            Danh sách lệnh chi ({payouts.length})
-          </button>
-        </div>
 
         {view === 'contracts' ? (
           <div className="space-y-4">
