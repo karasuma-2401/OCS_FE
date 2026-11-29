@@ -772,34 +772,62 @@ export function SettlementManagement() {
           role="tab"
           aria-selected={view === 'contracts'}
           onClick={() => setView('contracts')}
-          className={`group relative inline-flex items-center gap-2 px-4 sm:px-6 py-3 sm:py-3.5 focus:outline-none transition-all select-none shrink-0 cursor-pointer ${
+          className={`group relative inline-flex items-center gap-2 h-11 px-4 sm:px-6 focus:outline-none transition-all select-none shrink-0 cursor-pointer ${
             view === 'contracts' ? 'z-20' : 'z-10'
           }`}
         >
-          {view === 'contracts' ? (
-            <div className="absolute inset-0 rounded-tl-2xl bg-paper border-t border-l border-brand-lavender/40">
-              <div className="absolute top-0 -right-4 h-full w-5 origin-bottom-left -skew-x-[18deg] rounded-tr-xl bg-paper border-t border-r border-brand-lavender/40" />
-              <div className="absolute -bottom-1 left-0 right-[-14px] h-2 bg-paper z-30" />
-            </div>
-          ) : (
-            <div className="absolute inset-0 rounded-tl-2xl bg-surface-subtle/50 border-t border-l border-border/80 group-hover:bg-white/80 transition-colors">
-              <div className="absolute top-0 -right-4 h-full w-5 origin-bottom-left -skew-x-[18deg] rounded-tr-xl bg-surface-subtle/50 border-t border-r border-border/80 group-hover:bg-white/80 transition-colors" />
-            </div>
-          )}
+          {/* Unified SVG Background */}
+          <div className="absolute inset-0 flex pointer-events-none -right-4 sm:-right-5">
+            {/* Left Cap (16px) */}
+            <svg className="w-4 h-full shrink-0" viewBox="0 0 16 44" fill="none">
+              <path
+                d="M 0,44 L 0,14 Q 0,0 14,0 L 16,0 L 16,44 L 0,44 Z"
+                fill={view === 'contracts' ? '#FFFDF8' : '#F2EFE9'}
+              />
+              <path
+                d={view === 'contracts' ? "M 0,44 L 0,14 Q 0,0 14,0 L 16,0" : "M 0,44 L 0,14 Q 0,0 14,0 L 16,0 M 0,44 L 16,44"}
+                stroke="rgba(199, 185, 226, 0.55)"
+                strokeWidth="1.5"
+              />
+            </svg>
+            {/* Center Stretch */}
+            <div
+              className={`flex-1 h-full border-t-[1.5px] border-[rgba(199,185,226,0.55)] transition-colors ${
+                view === 'contracts' ? 'bg-paper' : 'bg-[#F2EFE9] border-b-[1.5px] group-hover:bg-[#FAF8F5]'
+              }`}
+            />
+            {/* Right Slanted Cap (22px) */}
+            <svg className="w-[20px] sm:w-[22px] h-full shrink-0" viewBox="0 0 22 44" fill="none">
+              <path
+                d="M 0,0 L 8,0 Q 14,0 17,7 L 22,44 L 0,44 Z"
+                fill={view === 'contracts' ? '#FFFDF8' : '#F2EFE9'}
+              />
+              <path
+                d={view === 'contracts' ? "M 0,0 L 8,0 Q 14,0 17,7 L 22,44" : "M 0,0 L 8,0 Q 14,0 17,7 L 22,44 M 0,44 L 22,44"}
+                stroke="rgba(199, 185, 226, 0.55)"
+                strokeWidth="1.5"
+              />
+            </svg>
+            {/* Active bottom bridge to cover card border */}
+            {view === 'contracts' && (
+              <div className="absolute -bottom-[2px] left-0 right-[-2px] h-[3px] bg-paper z-20 pointer-events-none" />
+            )}
+          </div>
+
           <span className={`relative z-30 flex items-center gap-2 text-xs sm:text-sm transition-colors ${
             view === 'contracts' ? 'font-bold text-brand-ink' : 'font-medium text-muted group-hover:text-ink'
           }`}>
             <List size={17} className={view === 'contracts' ? 'text-brand-ink' : 'text-muted group-hover:text-ink'} />
             <span>Hợp đồng & lập quyết toán</span>
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors shadow-xs ${
-              view === 'contracts' ? 'bg-brand-ink text-white' : 'bg-border/60 text-text-secondary group-hover:bg-border'
+              view === 'contracts' ? 'bg-brand-ink text-white' : 'bg-border/70 text-text-secondary group-hover:bg-border'
             }`}>
               {contracts.length}
             </span>
           </span>
         </button>
 
-        <div className="w-5 sm:w-6 shrink-0" />
+        <div className="w-6 sm:w-8 shrink-0" />
 
         {/* Tab 2: Danh sách lệnh chi */}
         <button
@@ -807,24 +835,55 @@ export function SettlementManagement() {
           role="tab"
           aria-selected={view === 'payouts'}
           onClick={() => setView('payouts')}
-          className={`group relative inline-flex items-center gap-2 px-4 sm:px-6 py-3 sm:py-3.5 focus:outline-none transition-all select-none shrink-0 cursor-pointer ${
+          className={`group relative inline-flex items-center gap-2 h-11 px-4 sm:px-6 focus:outline-none transition-all select-none shrink-0 cursor-pointer ${
             view === 'payouts' ? 'z-20' : 'z-10'
           }`}
         >
-          {view === 'payouts' ? (
-            <div className="absolute inset-0 origin-bottom transform -skew-x-[18deg] rounded-t-xl bg-paper border-t border-x border-brand-lavender/40">
-              <div className="absolute -bottom-1 left-[-2px] right-[-2px] h-2 bg-paper z-30" />
-            </div>
-          ) : (
-            <div className="absolute inset-0 origin-bottom transform -skew-x-[18deg] rounded-t-xl bg-surface-subtle/50 border-t border-x border-border/80 group-hover:bg-white/80 transition-colors" />
-          )}
+          {/* Unified SVG Background */}
+          <div className="absolute inset-0 flex pointer-events-none -left-3 -right-3">
+            {/* Left Slanted Cap (16px) */}
+            <svg className="w-4 h-full shrink-0" viewBox="0 0 16 44" fill="none">
+              <path
+                d="M 16,44 L 5,8 Q 2,0 12,0 L 16,0 L 16,44 Z"
+                fill={view === 'payouts' ? '#FFFDF8' : '#F2EFE9'}
+              />
+              <path
+                d={view === 'payouts' ? "M 16,44 L 5,8 Q 2,0 12,0 L 16,0" : "M 16,44 L 5,8 Q 2,0 12,0 L 16,0 M 16,44 L 0,44"}
+                stroke="rgba(199, 185, 226, 0.55)"
+                strokeWidth="1.5"
+              />
+            </svg>
+            {/* Center Stretch */}
+            <div
+              className={`flex-1 h-full border-t-[1.5px] border-[rgba(199,185,226,0.55)] transition-colors ${
+                view === 'payouts' ? 'bg-paper' : 'bg-[#F2EFE9] border-b-[1.5px] group-hover:bg-[#FAF8F5]'
+              }`}
+            />
+            {/* Right Slanted Cap (20px) */}
+            <svg className="w-5 h-full shrink-0" viewBox="0 0 20 44" fill="none">
+              <path
+                d="M 0,0 L 8,0 Q 13,0 16,7 L 20,44 L 0,44 Z"
+                fill={view === 'payouts' ? '#FFFDF8' : '#F2EFE9'}
+              />
+              <path
+                d={view === 'payouts' ? "M 0,0 L 8,0 Q 13,0 16,7 L 20,44" : "M 0,0 L 8,0 Q 13,0 16,7 L 20,44 M 0,44 L 20,44"}
+                stroke="rgba(199, 185, 226, 0.55)"
+                strokeWidth="1.5"
+              />
+            </svg>
+            {/* Active bottom bridge to cover card border */}
+            {view === 'payouts' && (
+              <div className="absolute -bottom-[2px] left-[-2px] right-[-2px] h-[3px] bg-paper z-20 pointer-events-none" />
+            )}
+          </div>
+
           <span className={`relative z-30 flex items-center gap-2 text-xs sm:text-sm transition-colors ${
             view === 'payouts' ? 'font-bold text-brand-ink' : 'font-medium text-muted group-hover:text-ink'
           }`}>
             <Receipt size={17} className={view === 'payouts' ? 'text-brand-ink' : 'text-muted group-hover:text-ink'} />
             <span>Danh sách lệnh chi</span>
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors shadow-xs ${
-              view === 'payouts' ? 'bg-brand-ink text-white' : 'bg-border/60 text-text-secondary group-hover:bg-border'
+              view === 'payouts' ? 'bg-brand-ink text-white' : 'bg-border/70 text-text-secondary group-hover:bg-border'
             }`}>
               {payouts.length}
             </span>
