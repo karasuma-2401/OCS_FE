@@ -773,18 +773,9 @@ export function SettlementManagement() {
             )}
           </div>
 
-          {/* Label & Count */}
-          <span className="relative z-30 flex items-center gap-2 text-xs sm:text-sm">
+          {/* Label */}
+          <span className="relative z-30 flex items-center text-xs sm:text-sm">
             <span>Hợp đồng & lập quyết toán</span>
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors ${
-                view === 'contracts'
-                  ? 'bg-brand-ink text-white shadow-xs'
-                  : 'bg-white/90 text-brand-highlight shadow-xs group-hover:bg-brand-ink group-hover:text-white'
-              }`}
-            >
-              {contracts.length}
-            </span>
           </span>
         </button>
 
@@ -836,18 +827,9 @@ export function SettlementManagement() {
             </div>
           )}
 
-          {/* Label & Count */}
-          <span className="relative z-30 flex items-center gap-2 text-xs sm:text-sm">
+          {/* Label */}
+          <span className="relative z-30 flex items-center text-xs sm:text-sm">
             <span>Danh sách lệnh chi</span>
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors ${
-                view === 'payouts'
-                  ? 'bg-brand-ink text-white shadow-xs'
-                  : 'bg-white/90 text-brand-highlight shadow-xs group-hover:bg-brand-ink group-hover:text-white'
-              }`}
-            >
-              {payouts.length}
-            </span>
           </span>
         </button>
       </div>
@@ -865,13 +847,19 @@ export function SettlementManagement() {
                 value={contractFilter}
                 onChange={setContractFilter}
                 options={[
-                  { value: 'all', label: `Tất cả (${contracts.length})` },
-                  { value: 'ready', label: `Sẵn sàng lập (${summaryStats.readyCount})` },
-                  { value: 'openPayout', label: `Đang có lệnh chi (${summaryStats.openPayoutContractsCount})` },
-                  { value: 'waiting', label: `Có tiền chờ cuối đợt (${summaryStats.waitingCount})` },
-                  { value: 'empty', label: `0 ₫ / Đã xong (${summaryStats.settledEmptyCount})` },
+                  { value: 'all', label: 'Tất cả' },
+                  { value: 'ready', label: 'Sẵn sàng lập' },
+                  { value: 'openPayout', label: 'Đang có lệnh chi' },
+                  { value: 'waiting', label: 'Có tiền chờ cuối đợt' },
+                  { value: 'empty', label: '0 ₫ / Đã xong' },
                 ]}
               />
+            </div>
+
+            <div className="flex items-center justify-between px-0.5 text-xs text-text-secondary">
+              <span>
+                Tổng số: <strong className="font-bold tabular-nums text-brand-ink">{filteredContracts.length}</strong> hợp đồng
+              </span>
             </div>
 
             {loading ? <SkeletonLoading variant="table" columns={6} count={4} label="Đang tải hợp đồng quyết toán..." /> : (
@@ -907,15 +895,21 @@ export function SettlementManagement() {
                 value={payoutStatusFilter}
                 onChange={setPayoutStatusFilter}
                 options={[
-                  { value: 'all', label: `Tất cả (${payouts.length})` },
-                  { value: 'active', label: `Đang xử lý (${summaryStats.activePayoutCount})` },
-                  { value: 'Pending', label: `Chờ duyệt (${summaryStats.pendingCount})` },
-                  { value: 'Approved', label: `Đã duyệt · chờ chuyển (${summaryStats.approvedCount})` },
-                  { value: 'Transferred', label: `Đã chuyển · chờ XN (${summaryStats.transferredCount})` },
-                  { value: 'Completed', label: `Hoàn tất (${summaryStats.completedCount})` },
-                  ...(summaryStats.rejectedCount > 0 ? [{ value: 'Rejected', label: `Từ chối (${summaryStats.rejectedCount})` }] : []),
+                  { value: 'all', label: 'Tất cả' },
+                  { value: 'active', label: 'Đang xử lý' },
+                  { value: 'Pending', label: 'Chờ duyệt' },
+                  { value: 'Approved', label: 'Đã duyệt · chờ chuyển' },
+                  { value: 'Transferred', label: 'Đã chuyển · chờ XN' },
+                  { value: 'Completed', label: 'Hoàn tất' },
+                  ...(summaryStats.rejectedCount > 0 ? [{ value: 'Rejected', label: 'Từ chối' }] : []),
                 ]}
               />
+            </div>
+
+            <div className="flex items-center justify-between px-0.5 text-xs text-text-secondary">
+              <span>
+                Tổng số: <strong className="font-bold tabular-nums text-brand-ink">{filteredPayouts.length}</strong> lệnh chi
+              </span>
             </div>
             {loading ? <SkeletonLoading variant="table" columns={7} count={4} label="Đang tải danh sách lệnh chi..." /> : (
               <>
