@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Banknote, Check, CheckCircle2, Clock3, FileCheck2, List, Receipt, RefreshCw, Search, Send, Wallet, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, Banknote, Check, CheckCircle2, Clock3, FileCheck2, RefreshCw, Search, Send, Wallet, X } from 'lucide-react';
 import { settlementsApi, type Payout, type PayoutHistory, type SettlementContract, type SettlementLine, type SettlementPreview } from '@/api/settlements';
 import { parseProblemDetails } from '@/api/auth';
 import { useAuth } from '@/context/AuthContext';
@@ -764,7 +764,7 @@ export function SettlementManagement() {
         )}
       </div>
 
-      {/* Folder Tab Navigation (Image 2 Style) */}
+      {/* File Folder Tab Navigation (New Style) */}
       <div className="flex items-end pl-2 sm:pl-3 relative z-10 -mb-px overflow-x-auto no-scrollbar" role="tablist" aria-label="Chức năng quyết toán">
         {/* Tab 1: Hợp đồng & lập quyết toán */}
         <button
@@ -772,62 +772,50 @@ export function SettlementManagement() {
           role="tab"
           aria-selected={view === 'contracts'}
           onClick={() => setView('contracts')}
-          className={`group relative inline-flex items-center gap-2 h-11 px-4 sm:px-6 focus:outline-none transition-all select-none shrink-0 cursor-pointer ${
-            view === 'contracts' ? 'z-20' : 'z-10'
+          className={`group relative inline-flex items-center gap-2 px-5 sm:px-7 focus:outline-none select-none shrink-0 cursor-pointer transition-all ${
+            view === 'contracts'
+              ? 'h-12 z-20 text-brand-ink font-bold'
+              : 'h-11 z-10 text-muted font-medium hover:text-ink'
           }`}
         >
-          {/* Unified SVG Background */}
-          <div className="absolute inset-0 flex pointer-events-none -right-4 sm:-right-5">
-            {/* Left Cap (16px) */}
-            <svg className="w-4 h-full shrink-0" viewBox="0 0 16 44" fill="none">
-              <path
-                d="M 0,44 L 0,14 Q 0,0 14,0 L 16,0 L 16,44 L 0,44 Z"
-                fill={view === 'contracts' ? '#FFFDF8' : '#F2EFE9'}
-              />
-              <path
-                d={view === 'contracts' ? "M 0,44 L 0,14 Q 0,0 14,0 L 16,0" : "M 0,44 L 0,14 Q 0,0 14,0 L 16,0 M 0,44 L 16,44"}
-                stroke="rgba(199, 185, 226, 0.55)"
-                strokeWidth="1.5"
-              />
-            </svg>
-            {/* Center Stretch */}
-            <div
-              className={`flex-1 h-full border-t-[1.5px] border-[rgba(199,185,226,0.55)] transition-colors ${
-                view === 'contracts' ? 'bg-paper' : 'bg-[#F2EFE9] border-b-[1.5px] group-hover:bg-[#FAF8F5]'
-              }`}
-            />
-            {/* Right Slanted Cap (22px) */}
-            <svg className="w-[20px] sm:w-[22px] h-full shrink-0" viewBox="0 0 22 44" fill="none">
-              <path
-                d="M 0,0 L 8,0 Q 14,0 17,7 L 22,44 L 0,44 Z"
-                fill={view === 'contracts' ? '#FFFDF8' : '#F2EFE9'}
-              />
-              <path
-                d={view === 'contracts' ? "M 0,0 L 8,0 Q 14,0 17,7 L 22,44" : "M 0,0 L 8,0 Q 14,0 17,7 L 22,44 M 0,44 L 22,44"}
-                stroke="rgba(199, 185, 226, 0.55)"
-                strokeWidth="1.5"
-              />
-            </svg>
-            {/* Active bottom bridge to cover card border */}
+          {/* Background Shape */}
+          <div
+            className={`absolute inset-0 rounded-tl-2xl transition-colors ${
+              view === 'contracts' ? 'bg-paper' : 'bg-[#E5EBF5] group-hover:bg-[#EDF2FA]'
+            }`}
+          >
+            {/* Right S-curve Wing */}
+            <div className="absolute top-0 -right-7 h-full w-7 pointer-events-none drop-shadow-[2px_0_3px_rgba(0,0,0,0.03)]">
+              <svg className="w-full h-full" viewBox="0 0 28 48" preserveAspectRatio="none" fill="none">
+                <path
+                  d="M 0,0 C 12,0 16,14 20,26 C 24,38 25,48 28,48 L 0,48 Z"
+                  fill={view === 'contracts' ? '#FFFDF8' : '#E5EBF5'}
+                />
+              </svg>
+            </div>
+            {/* Active Bottom Bridge to Card */}
             {view === 'contracts' && (
-              <div className="absolute -bottom-[2px] left-0 right-[-2px] h-[3px] bg-paper z-20 pointer-events-none" />
+              <div className="absolute -bottom-[2px] left-0 right-[-27px] h-[3px] bg-paper z-20 pointer-events-none" />
             )}
           </div>
 
-          <span className={`relative z-30 flex items-center gap-2 text-xs sm:text-sm transition-colors ${
-            view === 'contracts' ? 'font-bold text-brand-ink' : 'font-medium text-muted group-hover:text-ink'
-          }`}>
-            <List size={17} className={view === 'contracts' ? 'text-brand-ink' : 'text-muted group-hover:text-ink'} />
+          {/* Label & Count */}
+          <span className="relative z-30 flex items-center gap-2 text-xs sm:text-sm">
             <span>Hợp đồng & lập quyết toán</span>
-            <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors shadow-xs ${
-              view === 'contracts' ? 'bg-brand-ink text-white' : 'bg-border/70 text-text-secondary group-hover:bg-border'
-            }`}>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors ${
+                view === 'contracts'
+                  ? 'bg-brand-ink text-white shadow-xs'
+                  : 'bg-white/70 text-slate-700 group-hover:bg-white'
+              }`}
+            >
               {contracts.length}
             </span>
           </span>
         </button>
 
-        <div className="w-6 sm:w-8 shrink-0" />
+        {/* Gap between base buttons */}
+        <div className="w-7 sm:w-8 shrink-0" />
 
         {/* Tab 2: Danh sách lệnh chi */}
         <button
@@ -835,56 +823,51 @@ export function SettlementManagement() {
           role="tab"
           aria-selected={view === 'payouts'}
           onClick={() => setView('payouts')}
-          className={`group relative inline-flex items-center gap-2 h-11 px-4 sm:px-6 focus:outline-none transition-all select-none shrink-0 cursor-pointer ${
-            view === 'payouts' ? 'z-20' : 'z-10'
+          className={`group relative inline-flex items-center gap-2 px-5 sm:px-7 focus:outline-none select-none shrink-0 cursor-pointer transition-all ${
+            view === 'payouts'
+              ? 'h-12 z-20 text-brand-ink font-bold'
+              : 'h-11 z-10 text-muted font-medium hover:text-ink'
           }`}
         >
-          {/* Unified SVG Background */}
-          <div className="absolute inset-0 flex pointer-events-none -left-3 -right-3">
-            {/* Left Slanted Cap (16px) */}
-            <svg className="w-4 h-full shrink-0" viewBox="0 0 16 44" fill="none">
-              <path
-                d="M 16,44 L 5,8 Q 2,0 12,0 L 16,0 L 16,44 Z"
-                fill={view === 'payouts' ? '#FFFDF8' : '#F2EFE9'}
-              />
-              <path
-                d={view === 'payouts' ? "M 16,44 L 5,8 Q 2,0 12,0 L 16,0" : "M 16,44 L 5,8 Q 2,0 12,0 L 16,0 M 16,44 L 0,44"}
-                stroke="rgba(199, 185, 226, 0.55)"
-                strokeWidth="1.5"
-              />
-            </svg>
-            {/* Center Stretch */}
-            <div
-              className={`flex-1 h-full border-t-[1.5px] border-[rgba(199,185,226,0.55)] transition-colors ${
-                view === 'payouts' ? 'bg-paper' : 'bg-[#F2EFE9] border-b-[1.5px] group-hover:bg-[#FAF8F5]'
-              }`}
-            />
-            {/* Right Slanted Cap (20px) */}
-            <svg className="w-5 h-full shrink-0" viewBox="0 0 20 44" fill="none">
-              <path
-                d="M 0,0 L 8,0 Q 13,0 16,7 L 20,44 L 0,44 Z"
-                fill={view === 'payouts' ? '#FFFDF8' : '#F2EFE9'}
-              />
-              <path
-                d={view === 'payouts' ? "M 0,0 L 8,0 Q 13,0 16,7 L 20,44" : "M 0,0 L 8,0 Q 13,0 16,7 L 20,44 M 0,44 L 20,44"}
-                stroke="rgba(199, 185, 226, 0.55)"
-                strokeWidth="1.5"
-              />
-            </svg>
-            {/* Active bottom bridge to cover card border */}
-            {view === 'payouts' && (
-              <div className="absolute -bottom-[2px] left-[-2px] right-[-2px] h-[3px] bg-paper z-20 pointer-events-none" />
-            )}
-          </div>
+          {/* Background Shape */}
+          {view === 'payouts' ? (
+            <div className="absolute inset-0 bg-paper">
+              {/* Left Concave Wing */}
+              <div className="absolute top-0 -left-6 h-full w-6 pointer-events-none">
+                <svg className="w-full h-full" viewBox="0 0 24 48" preserveAspectRatio="none" fill="none">
+                  <path d="M 24,0 C 14,0 10,14 6,26 C 2,38 1,48 0,48 L 24,48 Z" fill="#FFFDF8" />
+                </svg>
+              </div>
+              {/* Right S-curve Wing */}
+              <div className="absolute top-0 -right-7 h-full w-7 pointer-events-none drop-shadow-[2px_0_3px_rgba(0,0,0,0.03)]">
+                <svg className="w-full h-full" viewBox="0 0 28 48" preserveAspectRatio="none" fill="none">
+                  <path d="M 0,0 C 12,0 16,14 20,26 C 24,38 25,48 28,48 L 0,48 Z" fill="#FFFDF8" />
+                </svg>
+              </div>
+              {/* Active Bottom Bridge to Card */}
+              <div className="absolute -bottom-[2px] left-[-23px] right-[-27px] h-[3px] bg-paper z-20 pointer-events-none" />
+            </div>
+          ) : (
+            <div className="absolute inset-0 rounded-t-2xl bg-[#E5EBF5] group-hover:bg-[#EDF2FA] transition-colors">
+              {/* Right Smooth Descent Wing */}
+              <div className="absolute top-0 -right-5 h-full w-5 pointer-events-none">
+                <svg className="w-full h-full" viewBox="0 0 20 44" preserveAspectRatio="none" fill="none">
+                  <path d="M 0,0 L 4,0 C 11,0 15,15 17,29 C 18,37 19,44 20,44 L 0,44 Z" fill="#E5EBF5" />
+                </svg>
+              </div>
+            </div>
+          )}
 
-          <span className={`relative z-30 flex items-center gap-2 text-xs sm:text-sm transition-colors ${
-            view === 'payouts' ? 'font-bold text-brand-ink' : 'font-medium text-muted group-hover:text-ink'
-          }`}>
-            <Receipt size={17} className={view === 'payouts' ? 'text-brand-ink' : 'text-muted group-hover:text-ink'} />
+          {/* Label & Count */}
+          <span className="relative z-30 flex items-center gap-2 text-xs sm:text-sm">
             <span>Danh sách lệnh chi</span>
-            <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors shadow-xs ${
-              view === 'payouts' ? 'bg-brand-ink text-white' : 'bg-border/70 text-text-secondary group-hover:bg-border'
-            }`}>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors ${
+                view === 'payouts'
+                  ? 'bg-brand-ink text-white shadow-xs'
+                  : 'bg-white/70 text-slate-700 group-hover:bg-white'
+              }`}
+            >
               {payouts.length}
             </span>
           </span>
