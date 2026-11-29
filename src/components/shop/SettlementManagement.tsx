@@ -4,7 +4,7 @@ import { AlertCircle, ArrowRight, Banknote, Check, CheckCircle2, Clock3, FileChe
 import { settlementsApi, type Payout, type PayoutHistory, type SettlementContract, type SettlementLine, type SettlementPreview } from '@/api/settlements';
 import { parseProblemDetails } from '@/api/auth';
 import { useAuth } from '@/context/AuthContext';
-import { AlertBanner, Badge, Button, Card, Combobox, Input, Modal, PageHeaderCard, Pagination, Skeleton, SkeletonLoading, Table, TableDetailButton, type BadgeVariant, type TableColumn } from '@/components/shared';
+import { AlertBanner, Badge, Button, Card, Combobox, Input, Modal, PageHeaderCard, Pagination, Skeleton, SkeletonLoading, Table, type BadgeVariant, type TableColumn } from '@/components/shared';
 import { DecimalMoneyInput, parseDecimalMoney, toDecimalMoneyInput } from '@/components/shop/ContractMoneyInput';
 
 const PAGE_SIZE = 10;
@@ -612,11 +612,6 @@ export function SettlementManagement() {
       header: 'Trạng thái',
       render: p => <Badge variant={stateVariant[p.status]}>{stateLabel[p.status]}</Badge>,
     },
-    {
-      key: 'action',
-      header: 'Thao tác',
-      render: p => <TableDetailButton onClick={() => void openPayout(p.id)} />,
-    },
   ];
 
   const previewKind = preview ? (preview.eligibilityKind ?? (preview.blockReason ? 'Blocked' : preview.lines.length > 0 ? (preview.isCompensationOnly ? 'ReadyInterim' : 'ReadyFinal') : 'SettledOrEmpty')) : null;
@@ -914,7 +909,7 @@ export function SettlementManagement() {
                 Tổng số: <strong className="font-bold tabular-nums text-brand-ink">{filteredPayouts.length}</strong> lệnh chi
               </span>
             </div>
-            {loading ? <SkeletonLoading variant="table" columns={7} count={4} label="Đang tải danh sách lệnh chi..." /> : (
+            {loading ? <SkeletonLoading variant="table" columns={6} count={4} label="Đang tải danh sách lệnh chi..." /> : (
               <>
                 <Table
                   className="!bg-white"
