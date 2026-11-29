@@ -858,37 +858,18 @@ export function SettlementManagement() {
 
         {view === 'contracts' ? (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              {[
-                { value: 'all', label: `Tất cả (${contracts.length})` },
-                { value: 'ready', label: `Sẵn sàng lập (${summaryStats.readyCount})` },
-                { value: 'openPayout', label: `Đang có lệnh chi (${summaryStats.openPayoutContractsCount})` },
-                { value: 'waiting', label: `Có tiền chờ cuối đợt (${summaryStats.waitingCount})` },
-                { value: 'empty', label: `0 ₫ / Đã xong (${summaryStats.settledEmptyCount})` },
-              ].map(tab => (
-                <button
-                  key={tab.value}
-                  type="button"
-                  onClick={() => setContractFilter(tab.value)}
-                  className={'rounded-full border px-3 py-1 text-xs transition ' + (contractFilter === tab.value ? 'border-brand-pink bg-brand-pink-surface font-bold text-brand-ink' : 'border-border bg-white text-text-secondary hover:border-brand-highlight')}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-[1fr_250px]">
+            <div className="grid gap-3 sm:grid-cols-[1fr_280px]">
               <Input aria-label="Tìm hợp đồng quyết toán" placeholder="Tìm mã hợp đồng, khách hàng, SĐT, mã lệnh chi…" value={contractQuery} onChange={e => setContractQuery(e.target.value)} startAdornment={<Search size={17} />} />
               <Combobox
-                ariaLabel="Lọc hợp đồng"
+                ariaLabel="Trạng thái hợp đồng"
                 value={contractFilter}
                 onChange={setContractFilter}
                 options={[
-                  { value: 'all', label: 'Tất cả hợp đồng (ưu tiên cần xử lý)' },
-                  { value: 'ready', label: 'Sẵn sàng lập lệnh chi' },
-                  { value: 'openPayout', label: 'Đang có lệnh chi mở' },
-                  { value: 'waiting', label: 'Có doanh thu/BT chờ cuối đợt' },
-                  { value: 'empty', label: 'Không phát sinh chi (0 ₫)' },
+                  { value: 'all', label: `Tất cả (${contracts.length})` },
+                  { value: 'ready', label: `Sẵn sàng lập (${summaryStats.readyCount})` },
+                  { value: 'openPayout', label: `Đang có lệnh chi (${summaryStats.openPayoutContractsCount})` },
+                  { value: 'waiting', label: `Có tiền chờ cuối đợt (${summaryStats.waitingCount})` },
+                  { value: 'empty', label: `0 ₫ / Đã xong (${summaryStats.settledEmptyCount})` },
                 ]}
               />
             </div>
