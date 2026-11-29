@@ -435,25 +435,13 @@ export function SettlementManagement() {
 
   const contractColumns: TableColumn<SettlementContract>[] = [
     {
-      key: 'contract',
-      header: 'Hợp đồng',
-      render: c => {
-        const expired = c.endsAt ? new Date(c.endsAt).getTime() <= Date.now() : false;
-        return (
-          <div>
-            <p className="font-bold text-brand-highlight">{c.contractNumber}</p>
-            <p className="mt-0.5 text-xs text-muted">
-              Hết hạn: {dateOnly(c.endsAt)} · <span className={expired ? 'font-semibold text-state-danger' : 'text-text-secondary'}>{expired ? 'Đã hết hạn' : 'Còn hạn'}</span>
-            </p>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              <Badge variant={contractStatusVariant[c.contractStatus] ?? 'neutral'}>{contractStatusLabel[c.contractStatus] ?? c.contractStatus}</Badge>
-              {(c.completedPayoutCount ?? 0) > 0 && (
-                <span className="text-[11px] font-medium text-muted">Đã chi {money(c.completedPayoutAmount ?? 0)} ({c.completedPayoutCount})</span>
-              )}
-            </div>
-          </div>
-        );
-      },
+      key: 'status',
+      header: 'Trạng thái',
+      render: c => (
+        <Badge variant={contractStatusVariant[c.contractStatus] ?? 'neutral'}>
+          {contractStatusLabel[c.contractStatus] ?? c.contractStatus}
+        </Badge>
+      ),
     },
     {
       key: 'customer',
