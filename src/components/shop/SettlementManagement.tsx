@@ -775,13 +775,13 @@ export function SettlementManagement() {
           className={`group relative inline-flex items-center gap-2 px-5 sm:px-7 focus:outline-none select-none shrink-0 cursor-pointer transition-all ${
             view === 'contracts'
               ? 'h-12 z-20 text-brand-ink font-bold'
-              : 'h-11 z-10 text-muted font-medium hover:text-ink'
+              : 'h-11 z-10 text-muted font-medium hover:text-brand-highlight'
           }`}
         >
           {/* Background Shape */}
           <div
             className={`absolute inset-0 rounded-tl-2xl transition-colors ${
-              view === 'contracts' ? 'bg-paper' : 'bg-[#E5EBF5] group-hover:bg-[#EDF2FA]'
+              view === 'contracts' ? 'bg-paper' : 'bg-surface-subtle group-hover:bg-surface'
             }`}
           >
             {/* Right S-curve Wing */}
@@ -789,7 +789,8 @@ export function SettlementManagement() {
               <svg className="w-full h-full" viewBox="0 0 28 48" preserveAspectRatio="none" fill="none">
                 <path
                   d="M 0,0 C 12,0 16,14 20,26 C 24,38 25,48 28,48 L 0,48 Z"
-                  fill={view === 'contracts' ? '#FFFDF8' : '#E5EBF5'}
+                  fill={view === 'contracts' ? '#FFFDF8' : '#ECE6DC'}
+                  className={view === 'contracts' ? '' : 'group-hover:fill-[#F3F0E9] transition-colors'}
                 />
               </svg>
             </div>
@@ -806,7 +807,7 @@ export function SettlementManagement() {
               className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors ${
                 view === 'contracts'
                   ? 'bg-brand-ink text-white shadow-xs'
-                  : 'bg-white/70 text-slate-700 group-hover:bg-white'
+                  : 'bg-white/80 text-text-secondary group-hover:bg-white'
               }`}
             >
               {contracts.length}
@@ -826,7 +827,7 @@ export function SettlementManagement() {
           className={`group relative inline-flex items-center gap-2 px-5 sm:px-7 focus:outline-none select-none shrink-0 cursor-pointer transition-all ${
             view === 'payouts'
               ? 'h-12 z-20 text-brand-ink font-bold'
-              : 'h-11 z-10 text-muted font-medium hover:text-ink'
+              : 'h-11 z-10 text-muted font-medium hover:text-brand-highlight'
           }`}
         >
           {/* Background Shape */}
@@ -848,11 +849,11 @@ export function SettlementManagement() {
               <div className="absolute -bottom-[2px] left-[-23px] right-[-27px] h-[3px] bg-paper z-20 pointer-events-none" />
             </div>
           ) : (
-            <div className="absolute inset-0 rounded-t-2xl bg-[#E5EBF5] group-hover:bg-[#EDF2FA] transition-colors">
+            <div className="absolute inset-0 rounded-t-2xl bg-surface-subtle group-hover:bg-surface transition-colors">
               {/* Right Smooth Descent Wing */}
               <div className="absolute top-0 -right-5 h-full w-5 pointer-events-none">
                 <svg className="w-full h-full" viewBox="0 0 20 44" preserveAspectRatio="none" fill="none">
-                  <path d="M 0,0 L 4,0 C 11,0 15,15 17,29 C 18,37 19,44 20,44 L 0,44 Z" fill="#E5EBF5" />
+                  <path d="M 0,0 L 4,0 C 11,0 15,15 17,29 C 18,37 19,44 20,44 L 0,44 Z" fill="#ECE6DC" className="group-hover:fill-[#F3F0E9] transition-colors" />
                 </svg>
               </div>
             </div>
@@ -865,7 +866,7 @@ export function SettlementManagement() {
               className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors ${
                 view === 'payouts'
                   ? 'bg-brand-ink text-white shadow-xs'
-                  : 'bg-white/70 text-slate-700 group-hover:bg-white'
+                  : 'bg-white/80 text-text-secondary group-hover:bg-white'
               }`}
             >
               {payouts.length}
