@@ -900,48 +900,20 @@ export function SettlementManagement() {
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Dải thống kê vòng đời lệnh chi */}
-            {!loading && (
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-semibold text-text-secondary">Thống kê lệnh chi ({payouts.length}):</span>
-                {[
-                  { id: 'all', label: 'Tất cả', count: payouts.length, amount: summaryStats.allPayoutAmount },
-                  { id: 'Pending', label: 'Chờ duyệt', count: summaryStats.pendingCount, amount: summaryStats.pendingAmount },
-                  { id: 'Approved', label: 'Đã duyệt · chờ chuyển', count: summaryStats.approvedCount, amount: summaryStats.approvedAmount },
-                  { id: 'Transferred', label: 'Đã chuyển · chờ XN', count: summaryStats.transferredCount, amount: summaryStats.transferredAmount },
-                  { id: 'Completed', label: 'Hoàn tất', count: summaryStats.completedCount, amount: summaryStats.completedAmount },
-                  ...(summaryStats.rejectedCount > 0 ? [{ id: 'Rejected', label: 'Từ chối', count: summaryStats.rejectedCount, amount: summaryStats.rejectedAmount }] : []),
-                ].map(pill => {
-                  const active = payoutStatusFilter === pill.id;
-                  return (
-                    <button
-                      key={pill.id}
-                      type="button"
-                      onClick={() => setPayoutStatusFilter(pill.id)}
-                      className={'rounded-full border px-3 py-1 transition tabular-nums ' + (active ? 'border-brand-pink bg-brand-pink-surface font-bold text-brand-ink' : 'border-border bg-white text-text-secondary hover:border-brand-highlight hover:text-ink')}
-                    >
-                      {pill.label}: <strong>{pill.count}</strong> ({money(pill.amount)})
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="grid gap-3 sm:grid-cols-[1fr_250px]">
+            <div className="grid gap-3 sm:grid-cols-[1fr_280px]">
               <Input aria-label="Tìm lệnh chi" placeholder="Mã lệnh chi, hợp đồng, khách hàng, SĐT…" value={payoutQuery} onChange={e => setPayoutQuery(e.target.value)} startAdornment={<Search size={17} />} />
               <Combobox
                 ariaLabel="Trạng thái lệnh chi"
                 value={payoutStatusFilter}
                 onChange={setPayoutStatusFilter}
                 options={[
-                  { value: 'all', label: 'Tất cả trạng thái' },
-                  { value: 'active', label: 'Tất cả lệnh đang xử lý' },
-                  { value: 'Pending', label: 'Chờ duyệt chi' },
-                  { value: 'inFlight', label: 'Chờ chuyển / Chờ khách XN' },
-                  { value: 'Approved', label: 'Đã duyệt · chờ chuyển' },
-                  { value: 'Transferred', label: 'Đã chuyển · chờ XN' },
-                  { value: 'Completed', label: 'Đã hoàn tất' },
-                  { value: 'Rejected', label: 'Đã từ chối' },
+                  { value: 'all', label: `Tất cả (${payouts.length})` },
+                  { value: 'active', label: `Đang xử lý (${summaryStats.activePayoutCount})` },
+                  { value: 'Pending', label: `Chờ duyệt (${summaryStats.pendingCount})` },
+                  { value: 'Approved', label: `Đã duyệt · chờ chuyển (${summaryStats.approvedCount})` },
+                  { value: 'Transferred', label: `Đã chuyển · chờ XN (${summaryStats.transferredCount})` },
+                  { value: 'Completed', label: `Hoàn tất (${summaryStats.completedCount})` },
+                  ...(summaryStats.rejectedCount > 0 ? [{ value: 'Rejected', label: `Từ chối (${summaryStats.rejectedCount})` }] : []),
                 ]}
               />
             </div>
