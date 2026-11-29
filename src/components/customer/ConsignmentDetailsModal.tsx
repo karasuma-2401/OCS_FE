@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, CalendarDays, Download, FileText, Package, PackageMinus, Search } from 'lucide-react';
 import { getConsignmentDocument, getConsignmentProductDetail, getConsignmentProductImage, type Consignment, type ConsignmentProduct, type ConsignmentProductDetail } from '@/api/consignments';
 import { ProductImageGallery, type ProductGalleryImage } from '@/components/customer/ProductImageGallery';
@@ -173,7 +173,7 @@ function CustomerPayouts({ contractId }: { contractId: string }) {
     Completed: ['Đã hoàn tất', 'success'],
     Rejected: ['Đã từ chối', 'danger'],
   };
-  return <Card title="Lịch sử giải ngân" className="!p-4" actions={<Button variant="ghost" size="sm" onClick={() => setRefresh(value => value + 1)} disabled={loading}>Làm mới</Button>}>
+  return <Card title="Lịch sử giải ngân" className="!p-4" actions={<div className="flex items-center gap-2"><Link to="/my-payouts" className="text-xs font-semibold text-brand-highlight hover:underline">Trang giải ngân</Link><Button variant="ghost" size="sm" onClick={() => setRefresh(value => value + 1)} disabled={loading}>Làm mới</Button></div>}>
     {error && <AlertBanner variant="error" message={error} className="mb-3" />}
     {loading ? <SkeletonLoading variant="list" count={2} label="Đang tải các đợt giải ngân..." />
       : payouts.length === 0 ? <EmptyState title="Chưa có đợt giải ngân" />

@@ -182,8 +182,9 @@ export function resolveNotificationTargetLink(
       return '/appointments';
     case 'Consignment':
     case 'Buyout':
-    case 'Payment':
       return '/my-consignments';
+    case 'Payment':
+      return '/my-payouts';
     case 'Promotion':
       return '/catalog';
     default:
@@ -381,8 +382,9 @@ export function getNotificationActionLabel(
       return 'Xem lịch hẹn của tôi';
     case 'Consignment':
     case 'Buyout':
-    case 'Payment':
       return 'Theo dõi ký gửi';
+    case 'Payment':
+      return 'Xác nhận giải ngân';
     case 'Promotion':
       return 'Khám phá sản phẩm';
     default:

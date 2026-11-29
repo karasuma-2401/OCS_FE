@@ -19,6 +19,7 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { AppointmentsPage } from './pages/AppointmentsPage';
 import { ConsignmentTrackingPage } from './pages/ConsignmentTrackingPage';
 import { CustomerEarlyWithdrawalsPage } from './pages/EarlyWithdrawalsPage';
+import { CustomerPayoutConfirmationPage } from './pages/CustomerPayoutConfirmationPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { ReceptionPage } from './pages/ReceptionPage';
@@ -62,6 +63,8 @@ export default function App() {
         <Route path="/appointments" element={<ProtectedRoute allowedRoles={['Customer']}><AppointmentsPage /></ProtectedRoute>} />
         <Route path="/my-consignments" element={<ProtectedRoute allowedRoles={['Customer']}><ConsignmentTrackingPage /></ProtectedRoute>} />
         <Route path="/my-withdrawals" element={<ProtectedRoute allowedRoles={['Customer']}><CustomerEarlyWithdrawalsPage /></ProtectedRoute>} />
+        <Route path="/my-payouts" element={<ProtectedRoute allowedRoles={['Customer']}><CustomerPayoutConfirmationPage /></ProtectedRoute>} />
+        <Route path="/my-settlements" element={<ProtectedRoute allowedRoles={['Customer']}><CustomerPayoutConfirmationPage /></ProtectedRoute>} />
         <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         <Route path="/unauthorized" element={<UnauthorizedPage />} />
