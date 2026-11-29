@@ -766,9 +766,6 @@ export function SettlementManagement() {
 
       <Card
         title={view === 'contracts' ? 'Hợp đồng & điều kiện quyết toán' : 'Danh sách lệnh chi'}
-        description={view === 'contracts'
-          ? 'Hợp đồng cần xử lý được đưa lên đầu bảng; mỗi dòng nêu rõ lý do đủ hay chưa đủ điều kiện lập lệnh chi.'
-          : 'Xem cấu phần bảng kê, sửa tài khoản/phí dịch vụ (khi chờ duyệt), duyệt lệnh chi và lưu chứng từ chuyển khoản.'}
       >
         <div className="mb-4 flex flex-wrap gap-1 border-b border-border" role="tablist" aria-label="Chức năng quyết toán">
           <button type="button" role="tab" aria-selected={view === 'contracts'} onClick={() => setView('contracts')} className={'border-b-2 px-4 py-3 text-sm font-semibold ' + (view === 'contracts' ? 'border-brand-pink text-brand-ink' : 'border-transparent text-muted hover:text-brand-highlight')}>
