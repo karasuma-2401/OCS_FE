@@ -739,7 +739,7 @@ export function SettlementManagement() {
 
       {/* File Folder Tab Navigation (White & Pink Style) */}
       <div>
-        <div className="flex items-end relative z-10 -mb-px overflow-x-auto no-scrollbar" role="tablist" aria-label="Chức năng quyết toán">
+        <div className="flex items-end relative z-10 -mb-px" role="tablist" aria-label="Chức năng quyết toán">
           {/* Tab 1: Hợp đồng & lập quyết toán */}
           <button
             type="button"
