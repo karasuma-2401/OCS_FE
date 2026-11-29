@@ -540,32 +540,6 @@ export function SettlementManagement() {
         );
       },
     },
-    {
-      key: 'action',
-      header: 'Thao tác',
-      render: c => {
-        const kind = resolveEligibilityKind(c);
-        if (kind === 'ReadyFinal' || kind === 'ReadyInterim') {
-          return (
-            <Button size="sm" disabled={busy} onClick={event => { event.stopPropagation(); void openPreview(c.contractId); }}>
-              Lập lệnh chi
-            </Button>
-          );
-        }
-        if (c.openPayoutId) {
-          return (
-            <Button size="sm" variant="outline" disabled={busy} onClick={event => { event.stopPropagation(); setView('payouts'); void openPayout(c.openPayoutId!); }}>
-              Xử lý lệnh chi
-            </Button>
-          );
-        }
-        return (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={event => { event.stopPropagation(); void openPreview(c.contractId); }}>
-            Xem bảng kê
-          </Button>
-        );
-      },
-    },
   ];
 
   const payoutColumns: TableColumn<Payout>[] = [
@@ -891,7 +865,7 @@ export function SettlementManagement() {
               </span>
             </div>
 
-            {loading ? <SkeletonLoading variant="table" columns={6} count={4} label="Đang tải hợp đồng quyết toán..." /> : (
+            {loading ? <SkeletonLoading variant="table" columns={5} count={4} label="Đang tải hợp đồng quyết toán..." /> : (
               <>
                 <Table
                   className="!bg-white"
