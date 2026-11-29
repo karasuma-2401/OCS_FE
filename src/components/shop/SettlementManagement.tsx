@@ -785,7 +785,7 @@ export function SettlementManagement() {
             }`}
           >
             {/* Right S-curve Wing */}
-            <div className="absolute top-0 -right-7 h-full w-7 pointer-events-none drop-shadow-[2px_0_3px_rgba(0,0,0,0.03)]">
+            <div className="absolute top-0 right-[-27px] h-full w-7 pointer-events-none">
               <svg className="w-full h-full" viewBox="0 0 28 48" preserveAspectRatio="none" fill="none">
                 <path
                   d="M 0,0 C 12,0 16,14 20,26 C 24,38 25,48 28,48 L 0,48 Z"
@@ -834,13 +834,13 @@ export function SettlementManagement() {
           {view === 'payouts' ? (
             <div className="absolute inset-0 bg-white">
               {/* Left Concave Wing */}
-              <div className="absolute top-0 -left-6 h-full w-6 pointer-events-none">
+              <div className="absolute top-0 left-[-23px] h-full w-6 pointer-events-none">
                 <svg className="w-full h-full" viewBox="0 0 24 48" preserveAspectRatio="none" fill="none">
                   <path d="M 24,0 C 14,0 10,14 6,26 C 2,38 1,48 0,48 L 24,48 Z" fill="#ffffff" />
                 </svg>
               </div>
               {/* Right S-curve Wing */}
-              <div className="absolute top-0 -right-7 h-full w-7 pointer-events-none drop-shadow-[2px_0_3px_rgba(0,0,0,0.03)]">
+              <div className="absolute top-0 right-[-27px] h-full w-7 pointer-events-none">
                 <svg className="w-full h-full" viewBox="0 0 28 48" preserveAspectRatio="none" fill="none">
                   <path d="M 0,0 C 12,0 16,14 20,26 C 24,38 25,48 28,48 L 0,48 Z" fill="#ffffff" />
                 </svg>
@@ -849,11 +849,15 @@ export function SettlementManagement() {
               <div className="absolute -bottom-[2px] left-[-23px] right-[-27px] h-[3px] bg-white z-20 pointer-events-none" />
             </div>
           ) : (
-            <div className="absolute inset-0 rounded-t-2xl bg-brand-pink-light group-hover:bg-[#F6DEE5] transition-colors">
-              {/* Right Smooth Descent Wing */}
-              <div className="absolute top-0 -right-5 h-full w-5 pointer-events-none">
-                <svg className="w-full h-full" viewBox="0 0 20 44" preserveAspectRatio="none" fill="none">
-                  <path d="M 0,0 L 4,0 C 11,0 15,15 17,29 C 18,37 19,44 20,44 L 0,44 Z" fill="#F9E9EE" className="group-hover:fill-[#F6DEE5] transition-colors" />
+            <div className="absolute inset-0 rounded-tl-2xl bg-brand-pink-light group-hover:bg-[#F6DEE5] transition-colors">
+              {/* Right S-curve Wing */}
+              <div className="absolute top-0 right-[-27px] h-full w-7 pointer-events-none">
+                <svg className="w-full h-full" viewBox="0 0 28 48" preserveAspectRatio="none" fill="none">
+                  <path
+                    d="M 0,0 C 12,0 16,14 20,26 C 24,38 25,48 28,48 L 0,48 Z"
+                    fill="#F9E9EE"
+                    className="group-hover:fill-[#F6DEE5] transition-colors"
+                  />
                 </svg>
               </div>
             </div>
