@@ -70,17 +70,6 @@ const contractSortRank = (c: SettlementContract) => {
   return 4;
 };
 
-const eligibilityBadge = (kind: string): { label: string; variant: BadgeVariant } => {
-  switch (kind) {
-    case 'ReadyFinal': return { label: 'Sẵn sàng quyết toán', variant: 'success' };
-    case 'ReadyInterim': return { label: 'Sẵn sàng chi bồi thường', variant: 'info' };
-    case 'OpenPayout': return { label: 'Đang có lệnh chi mở', variant: 'warning' };
-    case 'Blocked': return { label: 'Chưa đủ ĐK lập', variant: 'neutral' };
-    case 'Cancelled': return { label: 'Đã hủy', variant: 'danger' };
-    default: return { label: 'Không phát sinh chi (0 ₫)', variant: 'neutral' };
-  }
-};
-
 const resolveEligibilityFactors = (item: {
   eligibilityFactors?: string[];
   endsAt?: string | null;
@@ -497,37 +486,6 @@ export function SettlementManagement() {
         );
       },
     },
-    {
-      key: 'eligibility',
-      header: 'Điều kiện quyết toán',
-      render: c => {
-        const kind = resolveEligibilityKind(c);
-        const badge = eligibilityBadge(kind);
-        const factors = resolveEligibilityFactors(c);
-        return (
-          <div className="space-y-1">
-            <Badge variant={badge.variant}>{badge.label}</Badge>
-            <ul className="space-y-0.5 text-xs text-text-secondary">
-              {factors.map(factor => (
-                <li key={factor} className="flex items-start gap-1.5">
-                  <span aria-hidden="true" className="text-muted">•</span>
-                  <span>{factor}</span>
-                </li>
-              ))}
-            </ul>
-            {c.openPayoutId && c.openPayoutNumber && (
-              <button
-                type="button"
-                onClick={event => { event.stopPropagation(); setView('payouts'); void openPayout(c.openPayoutId!); }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-brand-ink hover:underline"
-              >
-                Mở {c.openPayoutNumber} · {money(c.openPayoutAmount ?? 0)} <ArrowRight size={12} />
-              </button>
-            )}
-          </div>
-        );
-      },
-    },
   ];
 
   const payoutColumns: TableColumn<Payout>[] = [
@@ -848,7 +806,7 @@ export function SettlementManagement() {
               </span>
             </div>
 
-            {loading ? <SkeletonLoading variant="table" columns={5} count={4} label="Đang tải hợp đồng quyết toán..." /> : (
+            {loading ? <SkeletonLoading variant="table" columns={4} count={4} label="Đang tải hợp đồng quyết toán..." /> : (
               <>
                 <Table
                   className="!bg-white"
