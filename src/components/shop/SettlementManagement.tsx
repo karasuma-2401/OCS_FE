@@ -434,29 +434,63 @@ export function SettlementManagement() {
     },
     {
       key: 'customer',
-      header: 'Khách hàng & TK nhận',
+      header: 'Khách hàng',
       render: c => (
         <div>
           <p className="font-semibold text-ink">{c.customerName || 'Khách ký gửi'}</p>
           <p className="text-xs text-muted">{c.customerPhone || '—'}</p>
-          <p className="mt-0.5 text-xs text-text-secondary">
-            {c.bankCode && c.bankAccountNumber ? `${c.bankCode} · ${c.bankAccountNumber}` : <span className="text-state-warning-strong">Chưa đủ thông tin TK</span>}
-          </p>
         </div>
       ),
     },
     {
-      key: 'products',
-      header: 'Tiến độ sản phẩm',
+      key: 'bankAccount',
+      header: 'Tình trạng tài khoản',
       render: c => (
-        <div className="text-xs space-y-0.5">
-          <p className="font-semibold text-ink">{c.soldProductCount}/{c.productCount} đã bán</p>
-          {(c.compensatedProductCount ?? 0) > 0 && <p className="text-brand-highlight">{c.compensatedProductCount} bồi thường sự cố</p>}
-          {(c.activeProductCount ?? 0) > 0
-            ? <p className="text-muted">{c.activeProductCount} đang bán / chờ xử lý</p>
-            : <p className="text-state-success-strong">{c.productCount > 0 ? '0 đang bán (đã xử lý hết)' : 'Chưa có sản phẩm'}</p>}
-        </div>
+        c.bankCode && c.bankAccountNumber ? (
+          <div>
+            <p className="text-xs font-medium text-ink">{c.bankCode} · {c.bankAccountNumber}</p>
+            {c.bankAccountHolder && <p className="text-[11px] text-muted">{c.bankAccountHolder}</p>}
+          </div>
+        ) : (
+          <span className="text-xs font-medium text-state-warning-strong">Chưa đủ thông tin TK</span>
+        )
       ),
+    },
+    {
+      key: 'sold',
+      header: 'Đã bán',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center',
+      render: c => (
+        <span className="font-semibold tabular-nums text-ink">
+          {c.soldProductCount}/{c.productCount}
+        </span>
+      ),
+    },
+    {
+      key: 'active',
+      header: 'Đang bán',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center',
+      render: c => (
+        <span className="font-semibold tabular-nums text-ink">
+          {c.activeProductCount ?? 0}
+        </span>
+      ),
+    },
+    {
+      key: 'progress',
+      header: 'Tiến độ',
+      render: c => {
+        const activeCount = c.activeProductCount ?? 0;
+        if (c.productCount === 0) {
+          return <span className="text-xs text-muted">Chưa có SP</span>;
+        }
+        if (activeCount === 0) {
+          return <span className="text-xs font-semibold text-state-success-strong">Đã xử lý hết</span>;
+        }
+        return <span className="text-xs font-medium text-text-secondary">Chờ xử lý</span>;
+      },
     },
     {
       key: 'amounts',
@@ -806,7 +840,7 @@ export function SettlementManagement() {
               </span>
             </div>
 
-            {loading ? <SkeletonLoading variant="table" columns={4} count={4} label="Đang tải hợp đồng quyết toán..." /> : (
+            {loading ? <SkeletonLoading variant="table" columns={7} count={4} label="Đang tải hợp đồng quyết toán..." /> : (
               <>
                 <Table
                   className="!bg-white"
