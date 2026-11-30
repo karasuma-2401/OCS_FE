@@ -426,6 +426,8 @@ export function SettlementManagement() {
     {
       key: 'status',
       header: 'Trạng thái',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center',
       render: c => (
         <Badge variant={contractStatusVariant[c.contractStatus] ?? 'neutral'}>
           {contractStatusLabel[c.contractStatus] ?? c.contractStatus}
@@ -445,6 +447,8 @@ export function SettlementManagement() {
     {
       key: 'bankAccount',
       header: 'Tình trạng tài khoản',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center',
       render: c => (
         c.bankCode && c.bankAccountNumber ? (
           <div>
@@ -481,6 +485,8 @@ export function SettlementManagement() {
     {
       key: 'progress',
       header: 'Tiến độ',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center',
       render: c => {
         const activeCount = c.activeProductCount ?? 0;
         if (c.productCount === 0) {
