@@ -562,12 +562,12 @@ export function SettlementManagement() {
       ),
     },
     {
-      key: 'contract',
-      header: 'Hợp đồng & Khách hàng',
+      key: 'customer',
+      header: 'Khách hàng',
       render: p => (
         <div>
-          <p className="font-semibold text-ink">{p.contractNumber}</p>
-          <p className="text-xs text-muted">{p.customerName || 'Khách ký gửi'} · {p.customerPhone || '—'}</p>
+          <p className="font-semibold text-ink">{p.customerName || 'Khách ký gửi'}</p>
+          <p className="text-xs text-muted">{p.customerPhone || '—'}</p>
         </div>
       ),
     },
