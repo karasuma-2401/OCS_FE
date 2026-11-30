@@ -78,9 +78,9 @@ export const PayoutProofViewer: React.FC<PayoutProofViewerProps> = ({
         </div>
       ) : error || !imageUrl ? (
         <div className="flex items-center gap-3 rounded-xl border border-dashed border-border bg-paper/60 p-4 text-xs text-muted">
-          <AlertCircle size={18} className="shrink-0 text-amber-500" />
+          <AlertCircle size={18} className="shrink-0 text-state-warning-icon" />
           <div>
-            <p className="font-medium text-ink">Chưa có ảnh chứng từ hoặc không thể tải</p>
+            <p className="font-semibold text-ink">Chưa có ảnh chứng từ hoặc không thể tải</p>
             <p className="text-muted">
               {bankTransactionReference
                 ? `Vui lòng đối chiếu với mã giao dịch ngân hàng: ${bankTransactionReference}`
@@ -89,7 +89,7 @@ export const PayoutProofViewer: React.FC<PayoutProofViewerProps> = ({
           </div>
         </div>
       ) : (
-        <div className="relative group overflow-hidden rounded-xl border border-border bg-paper shadow-sm">
+        <div className="relative group overflow-hidden rounded-xl border border-border bg-paper shadow-xs">
           <div className="relative max-h-60 w-full overflow-hidden bg-black/5 flex items-center justify-center p-2">
             <img
               src={imageUrl}
@@ -100,7 +100,7 @@ export const PayoutProofViewer: React.FC<PayoutProofViewerProps> = ({
               <Button
                 variant="outline"
                 size="sm"
-                className="bg-white/90 text-xs shadow hover:bg-white"
+                className="bg-white/95 text-xs shadow-xs hover:bg-white"
                 startIcon={<Maximize2 size={14} />}
                 onClick={() => setLightboxOpen(true)}
               >
@@ -109,7 +109,7 @@ export const PayoutProofViewer: React.FC<PayoutProofViewerProps> = ({
               <a
                 href={imageUrl}
                 download={`chung-tu-${payoutNumber}.png`}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-button-pastel px-3 py-1.5 text-xs font-bold text-brand-ink shadow hover:bg-button-pastel-hover"
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-xl bg-button-pastel px-3 py-1.5 text-xs font-bold text-brand-ink shadow-xs hover:bg-button-pastel-hover transition"
               >
                 <Download size={14} />
                 <span>Tải ảnh</span>

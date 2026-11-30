@@ -125,7 +125,7 @@ export function getLineTypeDisplay(type: string): LineTypeDisplay {
       return {
         name: 'Chiết khấu hoa hồng',
         sign: '-',
-        colorClass: 'text-amber-700 font-semibold',
+        colorClass: 'text-state-warning-strong font-semibold',
         badgeVariant: 'warning',
       };
     case 'ServiceFee':

@@ -41,7 +41,7 @@ export const PayoutDetailModal: React.FC<PayoutDetailModalProps> = ({
       onClose={onClose}
       title={`Chi tiết giải ngân ${payout.payoutNumber}`}
       description={`Hợp đồng ký gửi: ${payout.contractNumber} · Tạo lúc ${payoutDateTime(payout.createdAt)}`}
-      className="!max-w-2xl max-h-[90vh] overflow-y-auto"
+      className="!max-w-2xl"
       footer={
         <div className="flex flex-wrap items-center justify-between gap-3 w-full">
           <Button variant="outline" size="sm" onClick={onClose}>
@@ -54,8 +54,8 @@ export const PayoutDetailModal: React.FC<PayoutDetailModalProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={() => onOpenDispute(payout)}
-                startIcon={<ShieldAlert size={15} className="text-amber-600" />}
-                className="border-amber-300 text-amber-800 hover:bg-amber-50"
+                startIcon={<ShieldAlert size={15} className="text-state-warning-icon" />}
+                className="border-state-warning-border text-state-warning-strong hover:bg-state-warning-soft"
               >
                 Khiếu nại
               </Button>
@@ -63,10 +63,10 @@ export const PayoutDetailModal: React.FC<PayoutDetailModalProps> = ({
 
             {canConfirm && (
               <Button
+                variant="primary"
                 size="sm"
                 onClick={() => onOpenConfirm(payout)}
                 startIcon={<CheckCircle2 size={16} />}
-                className="bg-button-pastel text-brand-ink font-bold hover:bg-button-pastel-hover"
               >
                 Tôi đã nhận tiền
               </Button>
@@ -77,12 +77,12 @@ export const PayoutDetailModal: React.FC<PayoutDetailModalProps> = ({
     >
       <div className="space-y-6">
         {/* Status & Deadline Header Banner */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-brand-pink-surface p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-lavender/40 bg-brand-pink-surface p-4">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted">
+            <span className="text-xs font-semibold text-text-secondary">
               Mã lệnh giải ngân
             </span>
-            <p className="text-lg font-bold text-brand-ink">{payout.payoutNumber}</p>
+            <p className="text-lg font-bold tabular-nums text-brand-ink">{payout.payoutNumber}</p>
           </div>
           <PayoutStatusBadge status={payout.status} disputeStatus={payout.disputeStatus} />
         </div>
@@ -96,17 +96,17 @@ export const PayoutDetailModal: React.FC<PayoutDetailModalProps> = ({
 
         {/* Processing Result Display (Kết quả xử lý) */}
         {payout.status === 'Completed' && (
-          <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3.5 text-xs text-emerald-900">
-            <CheckCircle2 size={18} className="shrink-0 mt-0.5 text-emerald-600" />
+          <div className="flex items-start gap-3 rounded-xl border border-state-success-border bg-state-success-soft p-3.5 text-xs text-state-success-strong">
+            <CheckCircle2 size={18} className="shrink-0 mt-0.5 text-state-success" />
             <div className="space-y-1">
-              <p className="font-bold text-emerald-950">Kết quả xử lý: Đã hoàn tất quyết toán</p>
+              <p className="font-bold text-state-success-strong">Kết quả xử lý: Đã hoàn tất quyết toán</p>
               {payout.customerConfirmedAt ? (
-                <p className="leading-relaxed text-emerald-800">
+                <p className="leading-relaxed text-state-success-strong/90">
                   Bạn đã xác nhận nhận tiền thành công vào lúc{' '}
                   <strong>{payoutDateTime(payout.customerConfirmedAt)}</strong>.
                 </p>
               ) : (
-                <p className="leading-relaxed text-emerald-800">
+                <p className="leading-relaxed text-state-success-strong/90">
                   Khoản giải ngân đã được hệ thống tự động xác nhận hoàn tất vào lúc{' '}
                   <strong>{payoutDateTime(payout.completedAt)}</strong> theo quy định 48 giờ sau khi chuyển
                   khoản.
@@ -118,10 +118,10 @@ export const PayoutDetailModal: React.FC<PayoutDetailModalProps> = ({
 
         {/* Dispute Details & Resolution Result (Kết quả xử lý khiếu nại) */}
         {payout.disputedAt && (
-          <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-950">
-            <div className="flex items-center justify-between border-b border-amber-200/80 pb-2">
-              <span className="flex items-center gap-1.5 font-bold text-amber-900">
-                <ShieldAlert size={16} className="text-amber-600" />
+          <div className="space-y-3 rounded-xl border border-state-warning-border bg-state-warning-soft p-4 text-xs text-state-warning-strong">
+            <div className="flex items-center justify-between border-b border-state-warning-border/70 pb-2">
+              <span className="flex items-center gap-1.5 font-bold text-state-warning-strong">
+                <ShieldAlert size={16} className="text-state-warning-icon" />
                 <span>Thông tin khiếu nại của bạn</span>
               </span>
               <Badge
@@ -146,16 +146,16 @@ export const PayoutDetailModal: React.FC<PayoutDetailModalProps> = ({
               <p className="text-muted">
                 Thời gian gửi: <strong>{payoutDateTime(payout.disputedAt)}</strong>
               </p>
-              <p className="mt-1 font-semibold text-ink bg-white/70 rounded-lg p-2.5 border border-amber-200/60 leading-relaxed whitespace-pre-wrap">
+              <p className="mt-1 font-medium text-ink bg-white rounded-lg p-2.5 border border-border leading-relaxed whitespace-pre-wrap">
                 {payout.disputeReason}
               </p>
             </div>
 
             {/* Resolution outcome */}
             {payout.disputeResolvedAt && (
-              <div className="mt-3 rounded-lg border border-emerald-200 bg-white p-3 space-y-1 text-emerald-950">
-                <div className="flex items-center gap-1.5 font-bold text-emerald-800">
-                  <ShieldCheck size={16} className="text-emerald-600" />
+              <div className="mt-3 rounded-lg border border-state-success-border bg-white p-3 space-y-1 text-state-success-strong">
+                <div className="flex items-center gap-1.5 font-bold text-state-success-strong">
+                  <ShieldCheck size={16} className="text-state-success" />
                   <span>Kết quả giải quyết từ cửa hàng:</span>
                 </div>
                 <p className="text-[11px] text-muted">
@@ -177,7 +177,7 @@ export const PayoutDetailModal: React.FC<PayoutDetailModalProps> = ({
           {/* Amount Card */}
           <div className="rounded-xl border border-brand-lavender/40 bg-paper p-4 space-y-1">
             <span className="text-xs text-muted">Số tiền giải ngân thực nhận</span>
-            <p className="text-2xl font-extrabold text-brand-highlight">
+            <p className="text-2xl font-bold tabular-nums text-brand-highlight">
               {payoutMoney(payout.totalAmount)}
             </p>
             <p className="text-[11px] text-muted">

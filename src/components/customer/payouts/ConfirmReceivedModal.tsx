@@ -57,11 +57,11 @@ export const ConfirmReceivedModal: React.FC<ConfirmReceivedModalProps> = ({
             Xem lại
           </Button>
           <Button
+            variant="primary"
             size="sm"
             onClick={handleConfirm}
             loading={loading}
             startIcon={<CheckCircle2 size={16} />}
-            className="bg-button-pastel text-brand-ink font-bold hover:bg-button-pastel-hover"
           >
             Xác nhận đã nhận tiền
           </Button>
@@ -72,11 +72,11 @@ export const ConfirmReceivedModal: React.FC<ConfirmReceivedModalProps> = ({
         {error && <AlertBanner variant="error" message={error} />}
 
         {/* Amount display card */}
-        <div className="rounded-2xl border border-brand-lavender/50 bg-brand-pink-surface p-4 text-center">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+        <div className="rounded-2xl border border-brand-lavender/40 bg-brand-pink-surface p-4 text-center">
+          <p className="text-xs font-semibold text-text-secondary">
             Số tiền đã nhận vào tài khoản
           </p>
-          <p className="mt-1.5 text-2xl font-extrabold text-brand-highlight">
+          <p className="mt-1.5 text-2xl font-bold tabular-nums text-brand-highlight">
             {payoutMoney(payout.totalAmount)}
           </p>
           <p className="mt-1 text-[11px] text-muted">

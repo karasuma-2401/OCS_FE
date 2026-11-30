@@ -74,7 +74,7 @@ export const PayoutStatementTable: React.FC<PayoutStatementTableProps> = ({
         const meta = getLineTypeDisplay(line.type);
         const isNegative = meta.sign === '-';
         return (
-          <span className={`text-xs font-bold ${meta.colorClass} whitespace-nowrap`}>
+          <span className={`text-xs font-bold tabular-nums ${meta.colorClass} whitespace-nowrap`}>
             {isNegative ? '-' : '+'} {payoutMoney(Math.abs(line.amount))}
           </span>
         );
@@ -106,27 +106,27 @@ export const PayoutStatementTable: React.FC<PayoutStatementTableProps> = ({
         <div className="border-t border-border bg-surface-dashboard/40 p-4 space-y-2 text-xs">
           <div className="flex items-center justify-between text-muted">
             <span>Tiền bán hàng (doanh thu món bán):</span>
-            <span className="font-semibold text-ink">{payoutMoney(totalSales)}</span>
+            <span className="font-semibold tabular-nums text-ink">{payoutMoney(totalSales)}</span>
           </div>
 
           {totalCompensation > 0 && (
             <div className="flex items-center justify-between text-muted">
               <span>Bồi thường sự cố (nếu có):</span>
-              <span className="font-semibold text-brand-highlight">+ {payoutMoney(totalCompensation)}</span>
+              <span className="font-semibold tabular-nums text-brand-highlight">+ {payoutMoney(totalCompensation)}</span>
             </div>
           )}
 
           {totalCommission > 0 && (
             <div className="flex items-center justify-between text-muted">
               <span>Khấu trừ hoa hồng ký gửi:</span>
-              <span className="font-semibold text-amber-700">- {payoutMoney(totalCommission)}</span>
+              <span className="font-semibold tabular-nums text-state-warning-strong">- {payoutMoney(totalCommission)}</span>
             </div>
           )}
 
           {totalServiceFee > 0 && (
             <div className="flex items-center justify-between text-muted">
               <span>Khấu trừ phí dịch vụ / lưu kho:</span>
-              <span className="font-semibold text-state-danger">- {payoutMoney(totalServiceFee)}</span>
+              <span className="font-semibold tabular-nums text-state-danger">- {payoutMoney(totalServiceFee)}</span>
             </div>
           )}
 
@@ -135,7 +135,7 @@ export const PayoutStatementTable: React.FC<PayoutStatementTableProps> = ({
               <span>Thực nhận giải ngân:</span>
               <span className="text-xs font-normal text-muted">(Đã chuyển vào tài khoản)</span>
             </div>
-            <span className="text-lg font-extrabold text-brand-highlight">
+            <span className="text-lg font-bold tabular-nums text-brand-highlight">
               {payoutMoney(totalAmount)}
             </span>
           </div>

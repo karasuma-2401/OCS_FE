@@ -19,6 +19,7 @@ import type { CustomerPayoutDto } from '@/types/customerPayout';
 import { payoutMoney, payoutDateTime, payoutDate, parsePayoutError } from '@/utils/customerPayouts';
 import {
   Button,
+  Card,
   Input,
   PageHeaderCard,
   SkeletonLoading,
@@ -183,33 +184,37 @@ export function CustomerPayoutConfirmationPage() {
   }, [payouts, activeTab, pendingConfirmationList, disputedList, completedList, searchQuery]);
 
   return (
-    <div className="mx-auto w-[min(calc(100%_-_2.5rem),1240px)] py-8 space-y-6">
+    <div className="landing-container mx-auto w-[min(calc(100%_-_5rem),1320px)] space-y-5 py-8 max-[850px]:w-[min(calc(100%_-_2.5rem),1320px)] sm:py-12 [&_h2]:!mt-0 [&_h2]:!text-lg [&_h2]:!tracking-normal">
+      <h1 className="sr-only">Xác nhận giải ngân</h1>
+
       {/* Page Header */}
-      <PageHeaderCard
-        icon={<Banknote size={24} aria-hidden="true" />}
-        title="Xác nhận giải ngân ký gửi"
-        description="Đối soát số tiền, bảng kê chi tiết và chứng từ chuyển khoản thực tế từ cửa hàng. Xác nhận 'Đã nhận tiền' hoặc gửi khiếu nại trong vòng 48 giờ."
-        actions={
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              startIcon={<RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />}
-              onClick={() => loadPayouts(true)}
-              disabled={loading || refreshing}
-            >
-              Làm mới
-            </Button>
-            <Link
-              to="/my-consignments"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-border bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:bg-brand-pink-surface transition"
-            >
-              <span>Xem hàng ký gửi</span>
-              <ArrowRight size={14} />
-            </Link>
-          </div>
-        }
-      />
+      <div className="mb-6 [&_h2]:!mt-0 [&_h2]:!text-lg [&_h2]:!leading-normal [&_h2]:!tracking-normal">
+        <PageHeaderCard
+          icon={<Banknote size={24} aria-hidden="true" />}
+          title="Xác nhận giải ngân ký gửi"
+          description="Đối soát số tiền, bảng kê chi tiết và chứng từ chuyển khoản thực tế từ cửa hàng. Xác nhận 'Đã nhận tiền' hoặc gửi khiếu nại trong vòng 48 giờ."
+          actions={
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                startIcon={<RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />}
+                onClick={() => loadPayouts(true)}
+                disabled={loading || refreshing}
+              >
+                Làm mới
+              </Button>
+              <Link
+                to="/my-consignments"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-border bg-paper px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-brand-pink-surface hover:border-brand-highlight/40 transition"
+              >
+                <span>Xem hàng ký gửi</span>
+                <ArrowRight size={14} />
+              </Link>
+            </div>
+          }
+        />
+      </div>
 
       {/* Success notification banner */}
       {successToast && (
@@ -229,146 +234,140 @@ export function CustomerPayoutConfirmationPage() {
         className="grid grid-cols-1 gap-3 sm:grid-cols-3"
       >
         {/* Pending Confirmation KPI */}
-        <div
+        <button
+          type="button"
           onClick={() => handleTabChange('pending')}
-          className={`cursor-pointer rounded-2xl border p-4 transition ${
-            activeTab === 'pending'
-              ? 'border-brand-pink-focus bg-brand-pink-surface shadow-sm ring-1 ring-brand-pink-focus'
-              : 'border-brand-lavender/40 bg-white hover:border-brand-lavender'
-          }`}
+          className="text-left group cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-highlight"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-muted uppercase tracking-wider">
-              Chờ bạn xác nhận
-            </span>
-            <span className="rounded-full bg-brand-lavender/40 px-2 py-0.5 text-xs font-bold text-brand-highlight">
-              {pendingConfirmationList.length} lệnh
-            </span>
-          </div>
-          <p className="mt-2 text-2xl font-extrabold text-brand-highlight">
-            {payoutMoney(pendingTotalAmount)}
-          </p>
-          <p className="mt-1 text-[11px] text-muted flex items-center gap-1">
-            <Clock size={12} className="text-brand-pink-focus" />
-            <span>Cần xác nhận trong vòng 48h</span>
-          </p>
-        </div>
+          <Card
+            className={`h-full !bg-white !p-4 transition ${
+              activeTab === 'pending'
+                ? 'border-brand-highlight ring-1 ring-brand-highlight/30 bg-brand-pink-surface/30'
+                : 'hover:border-brand-highlight'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-text-secondary">Chờ bạn xác nhận</p>
+              <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-pink-light text-brand-highlight">
+                <Clock size={15} />
+              </span>
+            </div>
+            <p className="mt-1.5 text-2xl font-bold tabular-nums text-brand-highlight">
+              {payoutMoney(pendingTotalAmount)}
+            </p>
+            <p className="mt-0.5 text-[11px] font-medium text-ink tabular-nums">
+              {pendingConfirmationList.length} lệnh chờ đối soát
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted flex items-center gap-1">
+              <Clock size={12} className="text-brand-pink-focus" />
+              <span>Cần xác nhận trong vòng 48h</span>
+            </p>
+          </Card>
+        </button>
 
         {/* Disputed KPI */}
-        <div
+        <button
+          type="button"
           onClick={() => handleTabChange('disputed')}
-          className={`cursor-pointer rounded-2xl border p-4 transition ${
-            activeTab === 'disputed'
-              ? 'border-amber-400 bg-amber-50 shadow-sm ring-1 ring-amber-400'
-              : 'border-border bg-white hover:border-amber-200'
-          }`}
+          className="text-left group cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-highlight"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-muted uppercase tracking-wider">
-              Đang khiếu nại
-            </span>
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
-              {disputedList.length} lệnh
-            </span>
-          </div>
-          <p className="mt-2 text-2xl font-extrabold text-amber-900">
-            {disputedList.length} khiếu nại
-          </p>
-          <p className="mt-1 text-[11px] text-muted flex items-center gap-1">
-            <ShieldAlert size={12} className="text-amber-600" />
-            <span>Đang chờ cửa hàng đối soát và phản hồi</span>
-          </p>
-        </div>
+          <Card
+            className={`h-full !bg-white !p-4 transition ${
+              activeTab === 'disputed'
+                ? 'border-brand-highlight ring-1 ring-brand-highlight/30 bg-brand-pink-surface/30'
+                : 'hover:border-brand-highlight'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-text-secondary">Đang khiếu nại</p>
+              <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-state-warning-soft text-state-warning">
+                <ShieldAlert size={15} />
+              </span>
+            </div>
+            <p className="mt-1.5 text-2xl font-bold tabular-nums text-state-warning-strong">
+              {disputedList.length} khiếu nại
+            </p>
+            <p className="mt-0.5 text-[11px] font-medium text-ink tabular-nums">
+              {disputedList.length} lệnh đang chờ đối soát
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted flex items-center gap-1">
+              <ShieldAlert size={12} className="text-state-warning-icon" />
+              <span>Đang chờ cửa hàng đối soát và phản hồi</span>
+            </p>
+          </Card>
+        </button>
 
         {/* Completed KPI */}
-        <div
+        <button
+          type="button"
           onClick={() => handleTabChange('completed')}
-          className={`cursor-pointer rounded-2xl border p-4 transition ${
-            activeTab === 'completed'
-              ? 'border-emerald-400 bg-emerald-50 shadow-sm ring-1 ring-emerald-400'
-              : 'border-border bg-white hover:border-emerald-200'
-          }`}
+          className="text-left group cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-highlight"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-muted uppercase tracking-wider">
-              Đã nhận thành công
-            </span>
-            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
-              {completedList.length} lệnh
-            </span>
-          </div>
-          <p className="mt-2 text-2xl font-extrabold text-emerald-800">
-            {payoutMoney(completedTotalAmount)}
-          </p>
-          <p className="mt-1 text-[11px] text-muted flex items-center gap-1">
-            <CheckCircle2 size={12} className="text-emerald-600" />
-            <span>Quyết toán đã hoàn tất</span>
-          </p>
-        </div>
+          <Card
+            className={`h-full !bg-white !p-4 transition ${
+              activeTab === 'completed'
+                ? 'border-brand-highlight ring-1 ring-brand-highlight/30 bg-brand-pink-surface/30'
+                : 'hover:border-brand-highlight'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-text-secondary">Đã nhận thành công</p>
+              <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-state-success-soft text-state-success">
+                <CheckCircle2 size={15} />
+              </span>
+            </div>
+            <p className="mt-1.5 text-2xl font-bold tabular-nums text-state-success-strong">
+              {payoutMoney(completedTotalAmount)}
+            </p>
+            <p className="mt-0.5 text-[11px] font-medium text-ink tabular-nums">
+              {completedList.length} lệnh đã quyết toán
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted flex items-center gap-1">
+              <CheckCircle2 size={12} className="text-state-success" />
+              <span>Quyết toán đã hoàn tất</span>
+            </p>
+          </Card>
+        </button>
       </section>
 
       {/* 48-Hour Confirmation Policy Note */}
-      <div className="flex items-start gap-3 rounded-2xl border border-brand-lavender/50 bg-brand-pink-surface/60 p-4 text-xs text-brand-ink">
-        <HelpCircle size={18} className="mt-0.5 shrink-0 text-brand-highlight" />
-        <div className="space-y-1">
-          <p className="font-bold">Quy chế đối soát & xác nhận giải ngân</p>
-          <p className="leading-relaxed text-muted">
-            Khi cửa hàng chuyển khoản giải ngân thành công, bạn sẽ nhận được thông báo kèm chứng từ thực tế.
-            Bạn có <strong>48 giờ</strong> để kiểm tra tài khoản, đối chiếu bảng kê và bấm{' '}
-            <strong>“Đã nhận tiền”</strong> hoặc bấm <strong>“Khiếu nại”</strong> nếu có sai lệch. Sau 48 giờ,
-            nếu không có khiếu nại, hệ thống sẽ tự động ghi nhận quyết toán hoàn tất theo quy chế ký gửi.
-          </p>
-        </div>
-      </div>
+      <AlertBanner
+        variant="info"
+        icon={<HelpCircle size={18} />}
+        title="Quy chế đối soát & xác nhận giải ngân"
+        message="Khi cửa hàng chuyển khoản giải ngân thành công, bạn sẽ nhận được thông báo kèm chứng từ thực tế. Bạn có 48 giờ để kiểm tra tài khoản, đối chiếu bảng kê và bấm “Đã nhận tiền” hoặc bấm “Khiếu nại” nếu có sai lệch. Sau 48 giờ, nếu không có khiếu nại, hệ thống sẽ tự động ghi nhận quyết toán hoàn tất theo quy chế ký gửi."
+      />
 
       {/* Filter Tabs & Search Bar */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-white p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-4">
         {/* Tabs */}
         <nav className="flex flex-wrap items-center gap-1.5" aria-label="Bộ lọc trạng thái giải ngân">
-          <button
-            type="button"
-            onClick={() => handleTabChange('all')}
-            className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-              activeTab === 'all'
-                ? 'bg-brand-highlight text-white shadow-sm'
-                : 'bg-paper text-muted hover:bg-brand-pink-surface hover:text-ink'
-            }`}
-          >
-            Tất cả ({payouts.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTabChange('pending')}
-            className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-              activeTab === 'pending'
-                ? 'bg-brand-highlight text-white shadow-sm'
-                : 'bg-paper text-muted hover:bg-brand-pink-surface hover:text-ink'
-            }`}
-          >
-            Cần xác nhận ({pendingConfirmationList.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTabChange('disputed')}
-            className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-              activeTab === 'disputed'
-                ? 'bg-brand-highlight text-white shadow-sm'
-                : 'bg-paper text-muted hover:bg-brand-pink-surface hover:text-ink'
-            }`}
-          >
-            Đang khiếu nại ({disputedList.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTabChange('completed')}
-            className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-              activeTab === 'completed'
-                ? 'bg-brand-highlight text-white shadow-sm'
-                : 'bg-paper text-muted hover:bg-brand-pink-surface hover:text-ink'
-            }`}
-          >
-            Đã hoàn tất ({completedList.length})
-          </button>
+          {[
+            { key: 'all' as TabKey, label: 'Tất cả', count: payouts.length },
+            { key: 'pending' as TabKey, label: 'Cần xác nhận', count: pendingConfirmationList.length },
+            { key: 'disputed' as TabKey, label: 'Đang khiếu nại', count: disputedList.length },
+            { key: 'completed' as TabKey, label: 'Đã hoàn tất', count: completedList.length },
+          ].map(tab => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => handleTabChange(tab.key)}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                activeTab === tab.key
+                  ? 'bg-brand-highlight text-white shadow-2xs font-bold'
+                  : 'bg-surface-dashboard/70 text-muted hover:bg-brand-pink-surface hover:text-ink'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                  activeTab === tab.key ? 'bg-white/20 text-white' : 'bg-border/60 text-muted'
+                }`}
+              >
+                {tab.count}
+              </span>
+            </button>
+          ))}
         </nav>
 
         {/* Search */}
@@ -437,13 +436,13 @@ export function CustomerPayoutConfirmationPage() {
             const isDisputed = payout.disputeStatus === 'Open';
 
             return (
-              <article
+              <Card
                 key={payout.id}
-                className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-sm transition hover:shadow-md ${
+                className={`flex flex-col justify-between !bg-white !p-5 transition hover:shadow-md ${
                   isPendingConfirm
                     ? 'border-brand-lavender ring-1 ring-brand-lavender/50'
                     : isDisputed
-                    ? 'border-amber-200'
+                    ? 'border-state-warning-border'
                     : 'border-border'
                 }`}
               >
@@ -451,9 +450,13 @@ export function CustomerPayoutConfirmationPage() {
                   {/* Card Header: Payout Number & Status */}
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-bold text-brand-ink hover:text-brand-highlight">
+                      <button
+                        type="button"
+                        onClick={() => setDetailPayout(payout)}
+                        className="font-bold text-brand-ink hover:text-brand-highlight transition text-left cursor-pointer"
+                      >
                         {payout.payoutNumber}
-                      </p>
+                      </button>
                       <p className="text-xs text-muted">
                         HĐ: <span className="font-semibold text-ink">{payout.contractNumber}</span>
                       </p>
@@ -465,7 +468,7 @@ export function CustomerPayoutConfirmationPage() {
                   </div>
 
                   {/* 48h Countdown Badge */}
-                  <div className="rounded-xl bg-surface-dashboard/50 p-2.5">
+                  <div className="rounded-xl bg-surface-dashboard/70 p-2.5">
                     <PayoutCountdownTimer
                       transferredAt={payout.transferredAt}
                       status={payout.status}
@@ -475,11 +478,11 @@ export function CustomerPayoutConfirmationPage() {
                   </div>
 
                   {/* Amount display */}
-                  <div className="rounded-xl border border-brand-lavender/30 bg-brand-pink-surface/40 p-3">
-                    <span className="text-[11px] font-semibold text-muted uppercase">
+                  <div className="rounded-xl border border-border/70 bg-brand-pink-surface/60 p-3">
+                    <span className="text-xs font-semibold text-text-secondary">
                       Số tiền thực nhận
                     </span>
-                    <p className="text-xl font-extrabold text-brand-highlight">
+                    <p className="text-xl font-bold tabular-nums text-brand-highlight">
                       {payoutMoney(payout.totalAmount)}
                     </p>
                     <p className="mt-0.5 text-[11px] text-muted">
@@ -511,17 +514,17 @@ export function CustomerPayoutConfirmationPage() {
                       <Receipt size={13} className="text-muted" />
                       <span>Bảng kê:</span>
                     </span>
-                    <strong className="text-ink">{payout.lines?.length || 0} mục quyết toán</strong>
+                    <strong className="text-ink tabular-nums">{payout.lines?.length || 0} mục quyết toán</strong>
                   </div>
 
                   {/* Dispute Banner in Card */}
                   {isDisputed && (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900 space-y-1">
-                      <div className="flex items-center gap-1 font-bold text-amber-800">
-                        <ShieldAlert size={13} />
+                    <div className="rounded-xl border border-state-warning-border bg-state-warning-soft p-2.5 text-[11px] text-state-warning-strong space-y-1">
+                      <div className="flex items-center gap-1 font-bold">
+                        <ShieldAlert size={13} className="text-state-warning-icon" />
                         <span>Đang khiếu nại:</span>
                       </div>
-                      <p className="line-clamp-2 italic text-amber-950">
+                      <p className="line-clamp-2 italic text-ink/90">
                         "{payout.disputeReason}"
                       </p>
                     </div>
@@ -529,8 +532,8 @@ export function CustomerPayoutConfirmationPage() {
 
                   {/* Completed resolution banner */}
                   {payout.status === 'Completed' && payout.customerConfirmedAt && (
-                    <p className="text-[11px] text-emerald-700 flex items-center gap-1 font-medium">
-                      <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
+                    <p className="text-[11px] text-state-success-strong flex items-center gap-1 font-medium">
+                      <CheckCircle2 size={13} className="text-state-success shrink-0" />
                       <span>Bạn đã xác nhận nhận tiền</span>
                     </p>
                   )}
@@ -560,7 +563,7 @@ export function CustomerPayoutConfirmationPage() {
                         variant="outline"
                         size="sm"
                         onClick={() => setDisputePayout(payout)}
-                        className="text-xs border-amber-300 text-amber-800 hover:bg-amber-50"
+                        className="text-xs border-state-warning-border text-state-warning-strong hover:bg-state-warning-soft"
                       >
                         Khiếu nại
                       </Button>
@@ -568,17 +571,18 @@ export function CustomerPayoutConfirmationPage() {
 
                     {payout.status === 'Transferred' && (
                       <Button
+                        variant="primary"
                         size="sm"
                         onClick={() => setConfirmPayout(payout)}
                         startIcon={<CheckCircle2 size={14} />}
-                        className="bg-button-pastel text-brand-ink text-xs font-bold hover:bg-button-pastel-hover"
+                        className="text-xs"
                       >
                         Đã nhận tiền
                       </Button>
                     )}
                   </div>
                 </div>
-              </article>
+              </Card>
             );
           })}
         </div>

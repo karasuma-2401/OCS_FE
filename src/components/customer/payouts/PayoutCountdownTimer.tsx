@@ -45,8 +45,8 @@ export const PayoutCountdownTimer: React.FC<PayoutCountdownTimerProps> = ({
   if (disputeStatus === 'Open') {
     if (compact) {
       return (
-        <span className={`inline-flex items-center gap-1 text-xs font-semibold text-amber-700 ${className}`}>
-          <ShieldAlert size={14} className="shrink-0 text-amber-600" />
+        <span className={`inline-flex items-center gap-1 text-xs font-semibold text-state-warning-strong ${className}`}>
+          <ShieldAlert size={14} className="shrink-0 text-state-warning-icon" />
           <span>Tạm dừng (đang khiếu nại)</span>
         </span>
       );
@@ -54,14 +54,14 @@ export const PayoutCountdownTimer: React.FC<PayoutCountdownTimerProps> = ({
 
     return (
       <div
-        className={`flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-900 ${className}`}
+        className={`flex items-start gap-3 rounded-xl border border-state-warning-border bg-state-warning-soft p-3.5 text-xs text-state-warning-strong ${className}`}
         role="status"
         aria-live="polite"
       >
-        <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-600" />
+        <ShieldAlert size={18} className="mt-0.5 shrink-0 text-state-warning-icon" />
         <div className="space-y-1">
-          <p className="font-bold text-amber-950">Thời hạn xác nhận tạm dừng do có khiếu nại</p>
-          <p className="leading-relaxed text-amber-800">
+          <p className="font-bold text-state-warning-strong">Thời hạn xác nhận tạm dừng do có khiếu nại</p>
+          <p className="leading-relaxed text-state-warning-strong/90">
             Hệ thống không tự động hoàn tất quyết toán trong khi cửa hàng đang xem xét khiếu nại của bạn.
             Thời hạn xác nhận ban đầu: <strong>{payoutDateTime(remaining.deadline.toISOString())}</strong>.
           </p>
@@ -74,8 +74,8 @@ export const PayoutCountdownTimer: React.FC<PayoutCountdownTimerProps> = ({
   if (status === 'Completed') {
     if (compact) {
       return (
-        <span className={`inline-flex items-center gap-1 text-xs font-medium text-emerald-700 ${className}`}>
-          <CheckCircle2 size={13} className="shrink-0 text-emerald-600" />
+        <span className={`inline-flex items-center gap-1 text-xs font-medium text-state-success-strong ${className}`}>
+          <CheckCircle2 size={13} className="shrink-0 text-state-success" />
           <span>Đã hoàn tất</span>
         </span>
       );
@@ -87,8 +87,8 @@ export const PayoutCountdownTimer: React.FC<PayoutCountdownTimerProps> = ({
   if (remaining.isExpired) {
     if (compact) {
       return (
-        <span className={`inline-flex items-center gap-1 text-xs font-semibold text-gray-600 ${className}`}>
-          <Clock size={13} className="shrink-0 text-gray-500" />
+        <span className={`inline-flex items-center gap-1 text-xs font-semibold text-muted ${className}`}>
+          <Clock size={13} className="shrink-0 text-muted" />
           <span>Hết hạn xác nhận (đang chờ đồng bộ)</span>
         </span>
       );
@@ -96,13 +96,13 @@ export const PayoutCountdownTimer: React.FC<PayoutCountdownTimerProps> = ({
 
     return (
       <div
-        className={`flex items-start gap-3 rounded-xl border border-gray-200 bg-gray-50 p-3.5 text-xs text-gray-800 ${className}`}
+        className={`flex items-start gap-3 rounded-xl border border-border bg-surface-subtle p-3.5 text-xs text-ink ${className}`}
         role="status"
       >
-        <Clock size={18} className="mt-0.5 shrink-0 text-gray-500" />
+        <Clock size={18} className="mt-0.5 shrink-0 text-muted" />
         <div className="space-y-1">
-          <p className="font-bold text-gray-900">Đã hết thời hạn 48 giờ tự xác nhận</p>
-          <p className="leading-relaxed text-gray-600">
+          <p className="font-bold text-ink">Đã hết thời hạn 48 giờ tự xác nhận</p>
+          <p className="leading-relaxed text-muted">
             Thời hạn xác nhận đã kết thúc vào <strong>{payoutDateTime(remaining.deadline.toISOString())}</strong>.
             Hệ thống sẽ tự động hoàn tất quyết toán nếu không nhận được khiếu nại.
           </p>
@@ -117,11 +117,11 @@ export const PayoutCountdownTimer: React.FC<PayoutCountdownTimerProps> = ({
   if (compact) {
     return (
       <span
-        className={`inline-flex items-center gap-1 text-xs font-semibold ${
-          isUrgent ? 'text-amber-800' : 'text-brand-ink'
+        className={`inline-flex items-center gap-1 text-xs font-semibold tabular-nums ${
+          isUrgent ? 'text-state-warning-strong' : 'text-brand-ink'
         } ${className}`}
       >
-        <Clock size={13} className={isUrgent ? 'text-amber-600 animate-pulse' : 'text-brand-pink-focus'} />
+        <Clock size={13} className={isUrgent ? 'text-state-warning-icon animate-pulse' : 'text-brand-pink-focus'} />
         <span>{remaining.formattedText}</span>
       </span>
     );
@@ -131,13 +131,13 @@ export const PayoutCountdownTimer: React.FC<PayoutCountdownTimerProps> = ({
     <div
       className={`flex items-start gap-3 rounded-xl border p-3.5 text-xs ${
         isUrgent
-          ? 'border-amber-300 bg-amber-50/90 text-amber-950'
+          ? 'border-state-warning-border bg-state-warning-soft text-state-warning-strong'
           : 'border-brand-lavender/60 bg-brand-pink-surface/60 text-brand-ink'
       } ${className}`}
       role="status"
     >
       {isUrgent ? (
-        <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-600 animate-bounce" />
+        <AlertTriangle size={18} className="mt-0.5 shrink-0 text-state-warning-icon animate-bounce" />
       ) : (
         <Clock size={18} className="mt-0.5 shrink-0 text-brand-pink-focus" />
       )}
@@ -145,8 +145,8 @@ export const PayoutCountdownTimer: React.FC<PayoutCountdownTimerProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-bold">Thời hạn xác nhận:</span>
           <span
-            className={`inline-block rounded-md px-2 py-0.5 font-extrabold ${
-              isUrgent ? 'bg-amber-200/80 text-amber-900' : 'bg-brand-lavender/40 text-brand-highlight'
+            className={`inline-block rounded-md px-2 py-0.5 font-bold tabular-nums ${
+              isUrgent ? 'bg-state-warning-muted text-state-warning-strong' : 'bg-brand-lavender/40 text-brand-highlight'
             }`}
           >
             {remaining.formattedText}
