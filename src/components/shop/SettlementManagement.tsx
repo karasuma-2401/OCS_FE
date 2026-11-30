@@ -460,9 +460,10 @@ export function SettlementManagement() {
       cellClassName: 'text-center',
       render: c => (
         c.bankCode && c.bankAccountNumber ? (
-          <div>
-            <p className="text-xs font-medium text-ink">{c.bankCode} · {c.bankAccountNumber}</p>
-            {c.bankAccountHolder && <p className="mt-0.5 text-[11px] text-muted">{c.bankAccountHolder}</p>}
+          <div className="space-y-0.5 text-xs">
+            <p className="font-semibold text-brand-ink">{c.bankCode}</p>
+            <p className="font-mono text-ink">{c.bankAccountNumber}</p>
+            {c.bankAccountHolder && <p className="text-[11px] text-muted">{c.bankAccountHolder}</p>}
           </div>
         ) : (
           <Badge variant="warning">Chưa đủ thông tin TK</Badge>
@@ -576,9 +577,10 @@ export function SettlementManagement() {
       header: 'Tài khoản nhận',
       render: p => p.bankCode && p.bankAccountNumber
         ? (
-          <div className="text-xs">
-            <p className="font-semibold text-ink">{p.bankCode} · {p.bankAccountNumber}</p>
-            <p className="text-muted">{p.bankAccountHolder || '—'}</p>
+          <div className="space-y-0.5 text-xs">
+            <p className="font-semibold text-brand-ink">{p.bankCode}</p>
+            <p className="font-mono text-ink">{p.bankAccountNumber}</p>
+            {p.bankAccountHolder && <p className="text-[11px] text-muted">{p.bankAccountHolder}</p>}
           </div>
         )
         : <Badge variant="warning">Chưa có tài khoản</Badge>,
