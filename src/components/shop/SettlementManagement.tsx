@@ -448,9 +448,7 @@ export function SettlementManagement() {
       render: c => (
         c.bankCode && c.bankAccountNumber ? (
           <div>
-            <Badge variant="neutral">
-              {c.bankCode} · {c.bankAccountNumber}
-            </Badge>
+            <p className="text-xs font-medium text-ink">{c.bankCode} · {c.bankAccountNumber}</p>
             {c.bankAccountHolder && <p className="mt-0.5 text-[11px] text-muted">{c.bankAccountHolder}</p>}
           </div>
         ) : (
