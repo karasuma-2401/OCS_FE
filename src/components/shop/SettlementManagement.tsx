@@ -51,6 +51,15 @@ const errorText = (error: unknown) => {
 const sumLines = (lines: SettlementLine[], type: SettlementLine['type']) =>
   lines.filter(line => line.type === type).reduce((total, line) => total + line.amount, 0);
 
+const resolveScopeLabel = (lines: SettlementLine[]) => {
+  if (lines.length === 0) return 'Khoản gộp (dữ liệu mẫu)';
+  const hasSales = lines.some(l => l.type === 'SaleProceeds');
+  const hasComp = lines.some(l => l.type === 'Compensation');
+  if (hasComp && !hasSales) return 'Bồi thường sự cố';
+  if (hasComp && hasSales) return 'Tổng hợp đợt & sự cố';
+  return 'Quyết toán cuối đợt';
+};
+
 const resolveEligibilityKind = (c: SettlementContract) => {
   if (c.eligibilityKind) return c.eligibilityKind;
   if (c.contractStatus === 'Cancelled') return 'Cancelled';
@@ -544,20 +553,13 @@ export function SettlementManagement() {
 
   const payoutColumns: TableColumn<Payout>[] = [
     {
-      key: 'payoutNumber',
-      header: 'Mã lệnh chi',
-      render: p => {
-        const hasSales = p.lines.some(l => l.type === 'SaleProceeds');
-        const hasComp = p.lines.some(l => l.type === 'Compensation');
-        const scopeLabel = p.lines.length === 0 ? 'Khoản gộp (dữ liệu mẫu)' : hasComp && !hasSales ? 'Bồi thường sự cố' : hasComp && hasSales ? 'Tổng hợp đợt & sự cố' : 'Quyết toán cuối đợt';
-        return (
-          <div>
-            <p className="font-bold text-brand-highlight">{p.payoutNumber}</p>
-            <p className="mt-0.5 text-xs text-muted">{dateTime(p.createdAt)}</p>
-            <p className="mt-0.5 text-[11px] font-medium text-text-secondary">{scopeLabel}</p>
-          </div>
-        );
-      },
+      key: 'scope',
+      header: 'Phân loại',
+      render: p => (
+        <Badge variant="neutral">
+          {resolveScopeLabel(p.lines)}
+        </Badge>
+      ),
     },
     {
       key: 'contract',
@@ -1090,9 +1092,29 @@ export function SettlementManagement() {
         {selected && (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm text-muted">{selected.customerName || 'Khách ký gửi'} · Lập {dateTime(selected.createdAt)}</span>
+              <span className="text-sm font-semibold text-ink">{selected.customerName || 'Khách ký gửi'} ({selected.customerPhone || '—'})</span>
               <Badge variant={stateVariant[selected.status]}>{stateLabel[selected.status]}</Badge>
             </div>
+
+            <div className="rounded-card border border-border bg-surface-subtle p-3.5 text-xs text-text-secondary sm:grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+              <div>
+                <span className="text-muted">Mã lệnh chi:</span>
+                <p className="mt-0.5 font-bold text-brand-highlight">{selected.payoutNumber}</p>
+              </div>
+              <div>
+                <span className="text-muted">Ngày lập:</span>
+                <p className="mt-0.5 font-semibold text-ink">{dateTime(selected.createdAt)}</p>
+              </div>
+              <div>
+                <span className="text-muted">Phân loại:</span>
+                <p className="mt-0.5 font-semibold text-ink">{resolveScopeLabel(selected.lines)}</p>
+              </div>
+              <div>
+                <span className="text-muted">Hợp đồng:</span>
+                <p className="mt-0.5 font-semibold text-ink">{selected.contractNumber}</p>
+              </div>
+            </div>
+
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="space-y-1 rounded-card border border-border bg-surface-subtle p-4 text-sm text-ink">
                 <h3 className="mb-2 font-bold">Tài khoản nhận</h3>
