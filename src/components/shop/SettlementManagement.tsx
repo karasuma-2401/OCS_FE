@@ -447,9 +447,13 @@ export function SettlementManagement() {
       key: 'customer',
       header: 'Khách hàng',
       render: c => (
-        <div>
-          <p className="font-semibold text-ink">{c.customerName || 'Khách ký gửi'}</p>
-          <p className="text-xs text-muted">{c.customerPhone || '—'}</p>
+        <div className="max-w-[170px]">
+          <p className="truncate font-semibold text-ink" title={c.customerName || 'Khách ký gửi'}>
+            {c.customerName || 'Khách ký gửi'}
+          </p>
+          <p className="truncate text-xs text-muted" title={c.customerPhone || '—'}>
+            {c.customerPhone || '—'}
+          </p>
         </div>
       ),
     },
@@ -460,10 +464,12 @@ export function SettlementManagement() {
       cellClassName: 'text-center',
       render: c => (
         c.bankCode && c.bankAccountNumber ? (
-          <div className="space-y-0.5 text-xs">
-            <p className="font-semibold text-brand-ink">{c.bankCode}</p>
-            <p className="font-mono text-ink">{c.bankAccountNumber}</p>
-            {c.bankAccountHolder && <p className="text-[11px] text-muted">{c.bankAccountHolder}</p>}
+          <div className="mx-auto max-w-[170px] space-y-0.5 text-xs">
+            <p className="truncate font-semibold text-brand-ink" title={c.bankCode}>{c.bankCode}</p>
+            <p className="truncate font-mono text-ink" title={c.bankAccountNumber}>{c.bankAccountNumber}</p>
+            {c.bankAccountHolder && (
+              <p className="truncate text-[11px] text-muted" title={c.bankAccountHolder}>{c.bankAccountHolder}</p>
+            )}
           </div>
         ) : (
           <Badge variant="warning">Chưa đủ thông tin TK</Badge>
@@ -566,9 +572,13 @@ export function SettlementManagement() {
       key: 'customer',
       header: 'Khách hàng',
       render: p => (
-        <div>
-          <p className="font-semibold text-ink">{p.customerName || 'Khách ký gửi'}</p>
-          <p className="text-xs text-muted">{p.customerPhone || '—'}</p>
+        <div className="max-w-[170px]">
+          <p className="truncate font-semibold text-ink" title={p.customerName || 'Khách ký gửi'}>
+            {p.customerName || 'Khách ký gửi'}
+          </p>
+          <p className="truncate text-xs text-muted" title={p.customerPhone || '—'}>
+            {p.customerPhone || '—'}
+          </p>
         </div>
       ),
     },
@@ -577,10 +587,12 @@ export function SettlementManagement() {
       header: 'Tài khoản nhận',
       render: p => p.bankCode && p.bankAccountNumber
         ? (
-          <div className="space-y-0.5 text-xs">
-            <p className="font-semibold text-brand-ink">{p.bankCode}</p>
-            <p className="font-mono text-ink">{p.bankAccountNumber}</p>
-            {p.bankAccountHolder && <p className="text-[11px] text-muted">{p.bankAccountHolder}</p>}
+          <div className="max-w-[170px] space-y-0.5 text-xs">
+            <p className="truncate font-semibold text-brand-ink" title={p.bankCode}>{p.bankCode}</p>
+            <p className="truncate font-mono text-ink" title={p.bankAccountNumber}>{p.bankAccountNumber}</p>
+            {p.bankAccountHolder && (
+              <p className="truncate text-[11px] text-muted" title={p.bankAccountHolder}>{p.bankAccountHolder}</p>
+            )}
           </div>
         )
         : <Badge variant="warning">Chưa có tài khoản</Badge>,
