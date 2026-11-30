@@ -448,11 +448,13 @@ export function SettlementManagement() {
       render: c => (
         c.bankCode && c.bankAccountNumber ? (
           <div>
-            <p className="text-xs font-medium text-ink">{c.bankCode} · {c.bankAccountNumber}</p>
-            {c.bankAccountHolder && <p className="text-[11px] text-muted">{c.bankAccountHolder}</p>}
+            <Badge variant="neutral">
+              {c.bankCode} · {c.bankAccountNumber}
+            </Badge>
+            {c.bankAccountHolder && <p className="mt-0.5 text-[11px] text-muted">{c.bankAccountHolder}</p>}
           </div>
         ) : (
-          <span className="text-xs font-medium text-state-warning-strong">Chưa đủ thông tin TK</span>
+          <Badge variant="warning">Chưa đủ thông tin TK</Badge>
         )
       ),
     },
@@ -484,12 +486,26 @@ export function SettlementManagement() {
       render: c => {
         const activeCount = c.activeProductCount ?? 0;
         if (c.productCount === 0) {
-          return <span className="text-xs text-muted">Chưa có SP</span>;
+          return <Badge variant="neutral">Chưa có SP</Badge>;
         }
         if (activeCount === 0) {
-          return <span className="text-xs font-semibold text-state-success-strong">Đã xử lý hết</span>;
+          return (
+            <div>
+              <Badge variant="success">Đã xử lý hết</Badge>
+              {(c.compensatedProductCount ?? 0) > 0 && (
+                <p className="mt-0.5 text-[11px] text-brand-highlight">{c.compensatedProductCount} bồi thường</p>
+              )}
+            </div>
+          );
         }
-        return <span className="text-xs font-medium text-text-secondary">Chờ xử lý</span>;
+        return (
+          <div>
+            <Badge variant="warning">Chờ xử lý</Badge>
+            {(c.compensatedProductCount ?? 0) > 0 && (
+              <p className="mt-0.5 text-[11px] text-brand-highlight">{c.compensatedProductCount} bồi thường</p>
+            )}
+          </div>
+        );
       },
     },
     {
