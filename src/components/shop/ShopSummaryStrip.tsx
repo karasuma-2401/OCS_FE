@@ -7,7 +7,7 @@ export interface ShopSummaryCard<T extends string = string> {
   label: string;
   value: number | undefined;
   formatValue?: (value: number) => string;
-  hint: string;
+  hint?: string;
   icon: LucideIcon;
   tone: string;
 }
@@ -21,7 +21,7 @@ interface ShopSummaryStripProps<T extends string> {
   gridClassName?: string;
 }
 
-function useAnimatedNumber(target: number | undefined, durationMs = 520) {
+export function useAnimatedNumber(target: number | undefined, durationMs = 520) {
   const [display, setDisplay] = useState<number | undefined>(
     target === undefined ? undefined : 0,
   );
@@ -209,9 +209,11 @@ export function ShopSummaryStrip<T extends string>({
                     </span>
                   </div>
                   <KpiCounter value={card.value} formatValue={card.formatValue} />
-                  <p className="mt-1 truncate text-[11px] text-muted">
-                    {card.hint}
-                  </p>
+                  {card.hint && (
+                    <p className="mt-1 truncate text-[11px] text-muted">
+                      {card.hint}
+                    </p>
+                  )}
                 </>
               )}
             </Card>

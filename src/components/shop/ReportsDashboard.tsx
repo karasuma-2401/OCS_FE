@@ -1,11 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { isAxiosError } from 'axios';
+import * as XLSX from 'xlsx';
 import {
   BarChart3,
   Download,
-  PackageCheck,
-  TrendingUp,
-  Wallet,
   Banknote,
   QrCode,
   Clock,
@@ -13,11 +12,6 @@ import {
 } from 'lucide-react';
 import {
   reportsApi,
-  type BuyoutProfitDetail,
-  type BuyoutProfitReport,
-  type ConsignmentCommissionDetail,
-  type ConsignmentCommissionReport,
-  type ExportReportType,
   type OverviewSeriesPoint,
   type PosRevenueDetail,
   type PosRevenueReport,
@@ -28,19 +22,28 @@ import {
   Badge,
   Button,
   Card,
+  Combobox,
+  DatePicker,
   EmptyState,
   ErrorState,
   Modal,
   PageHeaderCard,
   Pagination,
-  Select,
   Table,
   TableDetailButton,
+  type ComboboxOption,
   type TableColumn,
 } from '@/components/shared';
-import { ShopSummaryStrip, type ShopSummaryCard } from './ShopSummaryStrip';
+import { ShopSummaryStrip, useAnimatedNumber, type ShopSummaryCard } from './ShopSummaryStrip';
 
 type DatePreset = 'today' | '7days' | 'month' | 'custom';
+type ReportSummaryId = 'pos' | 'cash' | 'vietqr' | 'pending';
+
+const PAYMENT_METHOD_OPTIONS: ComboboxOption[] = [
+  { value: '', label: 'Tất cả phương thức' },
+  { value: 'Cash', label: 'Tiền mặt' },
+  { value: 'VietQr', label: 'VietQR' },
+];
 
 function vnTodayIso(): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -78,32 +81,95 @@ function dateTime(value: string | null | undefined): string {
   }).format(new Date(value));
 }
 
-type DetailModalData =
-  | { kind: 'pos'; row: PosRevenueDetail }
-  | { kind: 'commission'; row: ConsignmentCommissionDetail }
-  | { kind: 'buyout'; row: BuyoutProfitDetail }
-  | null;
+function parseCsvRows(text: string): string[][] {
+  const clean = text.replace(/^\uFEFF/, '');
+  const rows: string[][] = [];
+  let currentRow: string[] = [];
+  let currentField = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (inQuotes) {
+      if (ch === '"' && clean[i + 1] === '"') {
+        currentField += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        currentField += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      currentRow.push(currentField);
+      currentField = '';
+    } else if (ch === '\r') {
+      if (clean[i + 1] === '\n') i++;
+      currentRow.push(currentField);
+      if (currentRow.some(cell => cell.length > 0)) rows.push(currentRow);
+      currentRow = [];
+      currentField = '';
+    } else if (ch === '\n') {
+      currentRow.push(currentField);
+      if (currentRow.some(cell => cell.length > 0)) rows.push(currentRow);
+      currentRow = [];
+      currentField = '';
+    } else {
+      currentField += ch;
+    }
+  }
+
+  if (currentField.length > 0 || currentRow.length > 0) {
+    currentRow.push(currentField);
+    if (currentRow.some(cell => cell.length > 0)) rows.push(currentRow);
+  }
+  return rows;
+}
+
+function formatPaymentMethodLabel(method: string): string {
+  if (method === 'Cash') return 'Tiền mặt';
+  if (method === 'VietQr') return 'VietQR';
+  return method;
+}
 
 export const ReportsDashboard: React.FC = () => {
+  const navigate = useNavigate();
   const today = useMemo(() => vnTodayIso(), []);
   const [preset, setPreset] = useState<DatePreset>('today');
   const [from, setFrom] = useState<string>(today);
   const [to, setTo] = useState<string>(today);
   const [groupBy, setGroupBy] = useState<ReportGroupBy>('hour');
-  const [activeReport, setActiveReport] = useState<ExportReportType>('pos');
   const [paymentMethod, setPaymentMethod] = useState<string>('');
   const [page, setPage] = useState<number>(1);
   const pageSize = 10;
 
   const [overview, setOverview] = useState<ReportOverview | null>(null);
   const [posReport, setPosReport] = useState<PosRevenueReport | null>(null);
-  const [commissionReport, setCommissionReport] = useState<ConsignmentCommissionReport | null>(null);
-  const [buyoutReport, setBuyoutReport] = useState<BuyoutProfitReport | null>(null);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>('');
   const [exporting, setExporting] = useState<boolean>(false);
-  const [detailModal, setDetailModal] = useState<DetailModalData>(null);
+  const [detailRow, setDetailRow] = useState<PosRevenueDetail | null>(null);
+  const chartsSectionRef = useRef<HTMLDivElement>(null);
+  const transactionsSectionRef = useRef<HTMLDivElement>(null);
+  const loadSeqRef = useRef(0);
+
+  const groupByOptions = useMemo<ComboboxOption[]>(() => {
+    const options: ComboboxOption[] = [];
+    if (from === to) {
+      options.push({ value: 'hour', label: 'Khung giờ' });
+    }
+    options.push(
+      { value: 'day', label: 'Theo ngày' },
+      { value: 'week', label: 'Theo tuần' },
+      { value: 'month', label: 'Theo tháng' },
+    );
+    return options;
+  }, [from, to]);
 
   const applyPreset = (next: DatePreset) => {
     setPreset(next);
@@ -126,38 +192,25 @@ export const ReportsDashboard: React.FC = () => {
   const loadData = useCallback(async () => {
     if (from > to) {
       setError('Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.');
+      setLoading(false);
       return;
     }
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError('');
     const effectiveGroupBy: ReportGroupBy = groupBy === 'hour' && from !== to ? 'day' : groupBy;
     const baseParams = { from, to, groupBy: effectiveGroupBy };
 
     try {
-      const ovPromise = reportsApi.overview(baseParams);
-      if (activeReport === 'pos') {
-        const [ov, pos] = await Promise.all([
-          ovPromise,
-          reportsApi.posRevenue({ ...baseParams, paymentMethod: paymentMethod || undefined, page, pageSize }),
-        ]);
-        setOverview(ov);
-        setPosReport(pos);
-      } else if (activeReport === 'commission') {
-        const [ov, comm] = await Promise.all([
-          ovPromise,
-          reportsApi.consignmentCommissions({ ...baseParams, page, pageSize }),
-        ]);
-        setOverview(ov);
-        setCommissionReport(comm);
-      } else {
-        const [ov, bo] = await Promise.all([
-          ovPromise,
-          reportsApi.buyoutProfit({ ...baseParams, page, pageSize }),
-        ]);
-        setOverview(ov);
-        setBuyoutReport(bo);
-      }
+      const [ov, pos] = await Promise.all([
+        reportsApi.overview(baseParams),
+        reportsApi.posRevenue({ ...baseParams, paymentMethod: paymentMethod || undefined, page, pageSize }),
+      ]);
+      if (seq !== loadSeqRef.current) return;
+      setOverview(ov);
+      setPosReport(pos);
     } catch (err) {
+      if (seq !== loadSeqRef.current) return;
       if (isAxiosError(err) && err.response?.status === 403) {
         setError('Bạn không có quyền xem dữ liệu báo cáo tài chính.');
       } else if (isAxiosError(err)) {
@@ -170,34 +223,102 @@ export const ReportsDashboard: React.FC = () => {
         setError('Không thể tải dữ liệu báo cáo tài chính. Vui lòng bấm Thử lại.');
       }
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
-  }, [activeReport, from, groupBy, page, paymentMethod, to]);
+  }, [from, groupBy, page, paymentMethod, to]);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
 
-  const handleExportCsv = async () => {
+  const handleExportExcel = async () => {
     setExporting(true);
     try {
       const effectiveGroupBy: ReportGroupBy = groupBy === 'hour' && from !== to ? 'day' : groupBy;
-      const blob = await reportsApi.exportCsv(activeReport, {
+      const csvBlob = await reportsApi.exportCsv('pos', {
         from,
         to,
         groupBy: effectiveGroupBy,
-        paymentMethod: activeReport === 'pos' && paymentMethod ? paymentMethod : undefined,
+        paymentMethod: paymentMethod || undefined,
       });
-      const url = URL.createObjectURL(blob);
+      const csvText = await csvBlob.text();
+      const parsed = parseCsvRows(csvText);
+      const dataRows = parsed.slice(1);
+
+      const detailSheetRows: Array<Array<string | number>> = [
+        ['Mã hóa đơn', 'Thời gian (UTC+7)', 'Phương thức', 'Số tiền (VND)', 'Số sản phẩm', 'Thu ngân'],
+        ...dataRows.map(cols => [
+          cols[0] ?? '',
+          cols[1] ?? '',
+          formatPaymentMethodLabel(cols[2] ?? ''),
+          Number(cols[3] ?? 0) || 0,
+          Number(cols[4] ?? 0) || 0,
+          cols[5] ?? '',
+        ]),
+      ];
+
+      const wb = XLSX.utils.book_new();
+      const detailWs = XLSX.utils.aoa_to_sheet(detailSheetRows);
+      detailWs['!cols'] = [
+        { wch: 20 },
+        { wch: 22 },
+        { wch: 16 },
+        { wch: 18 },
+        { wch: 14 },
+        { wch: 24 },
+      ];
+      XLSX.utils.book_append_sheet(wb, detailWs, 'Chi tiết giao dịch');
+
+      if (posReport) {
+        const cash = posReport.breakdown.find(b => b.method === 'Cash');
+        const vietQr = posReport.breakdown.find(b => b.method === 'VietQr');
+        const summaryRows: Array<Array<string | number>> = [
+          ['BÁO CÁO DOANH THU POS', ''],
+          ['Từ ngày', posReport.from],
+          ['Đến ngày', posReport.to],
+          ['Tổng doanh thu POS (VND)', posReport.totalRevenue],
+          ['Tổng lợi nhuận shop (VND)', (overview?.completedCommission ?? 0) + (overview?.buyoutResaleProfit ?? 0)],
+          ['Số hóa đơn đã thu', posReport.invoiceCount],
+          ['Tiền mặt (VND)', cash?.amount ?? 0],
+          ['VietQR (VND)', vietQr?.amount ?? 0],
+          ['Hoàn tiền trong kỳ (VND)', posReport.refundedAmount],
+          ['', ''],
+          ['Kỳ', 'Tiền mặt (VND)', 'VietQR (VND)', 'Khác (VND)', 'Tổng doanh thu (VND)'],
+          ...posReport.series.map(s => [
+            s.label,
+            s.posCashRevenue,
+            s.posVietQrRevenue,
+            s.posOtherRevenue,
+            s.posTotalRevenue,
+          ]),
+        ];
+        const summaryWs = XLSX.utils.aoa_to_sheet(summaryRows);
+        summaryWs['!cols'] = [
+          { wch: 26 },
+          { wch: 20 },
+          { wch: 20 },
+          { wch: 18 },
+          { wch: 22 },
+        ];
+        XLSX.utils.book_append_sheet(wb, summaryWs, 'Tổng hợp theo kỳ');
+      }
+
+      const buffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer;
+      const excelBlob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = URL.createObjectURL(excelBlob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `bao-cao-${activeReport}-${from}-${to}.csv`;
+      link.download = `bao-cao-doanh-thu-pos-${from}-${to}.xlsx`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
     } catch {
-      setError('Xuất file CSV thất bại. Vui lòng thử lại.');
+      setError('Xuất file Excel thất bại. Vui lòng thử lại.');
     } finally {
       setExporting(false);
     }
@@ -211,59 +332,40 @@ export const ReportsDashboard: React.FC = () => {
       header: 'Phương thức',
       render: r => (
         <Badge variant={r.paymentMethod === 'VietQr' ? 'payment' : 'info'}>
-          {r.paymentMethod === 'Cash' ? 'Tiền mặt' : r.paymentMethod === 'VietQr' ? 'VietQR' : r.paymentMethod}
+          {formatPaymentMethodLabel(r.paymentMethod)}
         </Badge>
       ),
     },
     { key: 'itemCount', header: 'SL SP', render: r => <span className="tabular-nums">{r.itemCount}</span> },
     { key: 'amount', header: 'Số tiền', render: r => <span className="font-bold text-ink tabular-nums">{money(r.amount)}</span> },
     { key: 'cashierName', header: 'Thu ngân', render: r => <span className="text-xs text-muted">{r.cashierName || '—'}</span> },
-    { key: 'actions', header: '', render: r => <TableDetailButton onClick={() => setDetailModal({ kind: 'pos', row: r })} /> },
+    { key: 'actions', header: '', render: r => <TableDetailButton onClick={() => setDetailRow(r)} /> },
   ];
 
-  const commissionColumns: TableColumn<ConsignmentCommissionDetail>[] = [
-    { key: 'payoutNumber', header: 'Mã lệnh chi', render: r => <span className="font-semibold text-ink">{r.payoutNumber}</span> },
-    { key: 'contractNumber', header: 'Hợp đồng', render: r => <span className="text-xs font-medium text-ink">{r.contractNumber}</span> },
-    { key: 'customerName', header: 'Khách ký gửi', render: r => <span className="text-xs text-muted">{r.customerName || '—'}</span> },
-    { key: 'completedAt', header: 'Hoàn tất lúc', render: r => <span className="text-xs text-muted tabular-nums">{dateTime(r.completedAt)}</span> },
-    { key: 'saleProceeds', header: 'Doanh số bán', render: r => <span className="tabular-nums">{money(r.saleProceedsAmount)}</span> },
-    { key: 'commission', header: 'Hoa hồng', render: r => <span className="font-bold text-state-success-strong tabular-nums">{money(r.commissionAmount)}</span> },
-    { key: 'actions', header: '', render: r => <TableDetailButton onClick={() => setDetailModal({ kind: 'commission', row: r })} /> },
-  ];
-
-  const buyoutColumns: TableColumn<BuyoutProfitDetail>[] = [
-    { key: 'barcode', header: 'Barcode', render: r => <span className="font-mono text-xs font-semibold text-ink">{r.barcode}</span> },
-    { key: 'productName', header: 'Sản phẩm', render: r => <span className="font-medium text-ink">{r.productName}</span> },
-    { key: 'invoiceNumber', header: 'Hóa đơn bán', render: r => <span className="text-xs text-muted">{r.invoiceNumber}</span> },
-    { key: 'purchasePrice', header: 'Giá thu mua', render: r => <span className="tabular-nums text-muted">{money(r.purchasePrice)}</span> },
-    { key: 'salePrice', header: 'Giá bán lại', render: r => <span className="tabular-nums">{money(r.salePrice)}</span> },
-    {
-      key: 'profit',
-      header: 'Lợi nhuận',
-      render: r => (
-        <span className={`font-bold tabular-nums ${r.profit >= 0 ? 'text-state-success-strong' : 'text-state-danger'}`}>
-          {money(r.profit)}
-        </span>
-      ),
-    },
-    { key: 'actions', header: '', render: r => <TableDetailButton onClick={() => setDetailModal({ kind: 'buyout', row: r })} /> },
-  ];
+  const cashTotal = useMemo(
+    () => (overview ? overview.series.reduce((sum, s) => sum + s.posCashRevenue, 0) : undefined),
+    [overview],
+  );
+  const vietQrTotal = useMemo(
+    () => (overview ? overview.series.reduce((sum, s) => sum + s.posVietQrRevenue, 0) : undefined),
+    [overview],
+  );
 
   return (
     <div className="space-y-4">
       <PageHeaderCard
         icon={<BarChart3 size={24} aria-hidden="true" />}
-        title="Báo Cáo & Thống Kê Tài Chính"
-        description="Theo dõi doanh thu POS, hoa hồng ký gửi đã hoàn tất, chi phí mua đứt và lợi nhuận bán lại theo thời gian."
+        title="Báo Cáo Doanh Thu POS"
+        description="Theo dõi doanh thu POS, lợi nhuận thu được, cơ cấu thanh toán và chi tiết hóa đơn theo thời gian."
         actions={
           <Button
             variant="outline"
-            onClick={() => void handleExportCsv()}
+            onClick={() => void handleExportExcel()}
             loading={exporting}
             disabled={loading}
             startIcon={<Download size={16} />}
           >
-            Xuất CSV
+            Xuất Excel
           </Button>
         }
       />
@@ -291,48 +393,48 @@ export const ReportsDashboard: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-1 text-xs font-medium text-muted">
-              Từ ngày
-              <input
-                type="date"
+            <div className="w-40">
+              <DatePicker
+                label="Từ ngày"
                 value={from}
                 max={to}
-                onChange={e => {
+                onChange={next => {
+                  const nextFrom = next || (to < today ? to : today);
                   setPreset('custom');
-                  setFrom(e.target.value);
+                  setFrom(nextFrom);
+                  if (nextFrom !== to && groupBy === 'hour') {
+                    setGroupBy('day');
+                  }
                   setPage(1);
                 }}
-                className="rounded-control border border-border bg-paper px-3 py-1.5 text-sm text-ink focus:border-brand-pink-focus focus:outline-none"
               />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-muted">
-              Đến ngày
-              <input
-                type="date"
+            </div>
+            <div className="w-40">
+              <DatePicker
+                label="Đến ngày"
                 value={to}
                 min={from}
-                onChange={e => {
+                onChange={next => {
+                  const nextTo = next || (from > today ? from : today);
                   setPreset('custom');
-                  setTo(e.target.value);
+                  setTo(nextTo);
+                  if (from !== nextTo && groupBy === 'hour') {
+                    setGroupBy('day');
+                  }
                   setPage(1);
                 }}
-                className="rounded-control border border-border bg-paper px-3 py-1.5 text-sm text-ink focus:border-brand-pink-focus focus:outline-none"
               />
-            </label>
-            <div className="w-36">
-              <Select
+            </div>
+            <div className="w-40">
+              <Combobox
                 label="Chu kỳ"
                 value={from !== to && groupBy === 'hour' ? 'day' : groupBy}
-                onChange={e => {
-                  setGroupBy(e.target.value as ReportGroupBy);
+                options={groupByOptions}
+                onChange={val => {
+                  setGroupBy(val as ReportGroupBy);
                   setPage(1);
                 }}
-              >
-                {from === to && <option value="hour">Khung giờ</option>}
-                <option value="day">Theo ngày</option>
-                <option value="week">Theo tuần</option>
-                <option value="month">Theo tháng</option>
-              </Select>
+              />
             </div>
           </div>
         </div>
@@ -340,17 +442,29 @@ export const ReportsDashboard: React.FC = () => {
 
       {error && <ErrorState description={error} onRetry={() => void loadData()} />}
 
-      <ShopSummaryStrip<'pos' | 'commission' | 'buyout' | 'onSale'>
+      <ShopSummaryStrip<ReportSummaryId>
         gridClassName="grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
         loading={loading && !overview}
-        activeQuickFilter={activeReport}
+        activeQuickFilter={null}
         onSelectQuickFilter={id => {
-          if (id === 'onSale') return;
-          setActiveReport(id);
-          setPage(1);
+          if (id === 'pos') {
+            setPaymentMethod('');
+            setPage(1);
+            chartsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else if (id === 'cash') {
+            setPaymentMethod('Cash');
+            setPage(1);
+            transactionsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else if (id === 'vietqr') {
+            setPaymentMethod('VietQr');
+            setPage(1);
+            transactionsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else if (id === 'pending') {
+            navigate('/shop/pos?tab=vietqr');
+          }
         }}
-        ariaLabel="Chỉ số báo cáo tài chính"
-        loadingLabel="Đang tổng hợp dữ liệu báo cáo tài chính..."
+        ariaLabel="Chỉ số doanh thu POS"
+        loadingLabel="Đang tổng hợp dữ liệu doanh thu POS..."
         cards={
           [
             {
@@ -358,159 +472,71 @@ export const ReportsDashboard: React.FC = () => {
               label: 'Tổng doanh thu POS',
               value: overview?.posRevenue,
               formatValue: money,
-              hint: overview
-                ? `${overview.posInvoiceCount} hóa đơn đã thu · ${overview.from} → ${overview.to}`
-                : 'Đang tải...',
               icon: Receipt,
               tone: 'bg-brand-pink-light text-brand-highlight',
             },
             {
-              id: 'commission',
-              label: 'Hoa hồng ký gửi',
-              value: overview?.completedCommission,
+              id: 'cash',
+              label: 'Tiền mặt',
+              value: cashTotal,
               formatValue: money,
-              hint: overview
-                ? `Từ ${overview.completedPayoutCount} lệnh chi đã hoàn tất`
-                : 'Đang tải...',
-              icon: Wallet,
-              tone: 'bg-state-success-soft text-state-success',
+              icon: Banknote,
+              tone: 'bg-state-info-soft text-brand-blue',
             },
             {
-              id: 'buyout',
-              label: 'Lợi nhuận mua đứt',
-              value: overview?.buyoutResaleProfit,
+              id: 'vietqr',
+              label: 'Chuyển khoản',
+              value: vietQrTotal,
               formatValue: money,
-              hint: overview
-                ? `${overview.soldBuyoutProductCount} SP bán lại · Chi: ${money(overview.buyoutPurchaseCost)}`
-                : 'Đang tải...',
-              icon: TrendingUp,
-              tone: 'bg-state-info-soft text-state-info',
+              icon: QrCode,
+              tone: 'bg-brand-pink-light text-brand-pink',
             },
             {
-              id: 'onSale',
-              label: 'Hàng đang bán (hiện tại)',
-              value: overview?.activeOnSaleCount,
-              hint: overview
-                ? overview.pendingPosTransactionCount > 0
-                  ? `${overview.pendingPosTransactionCount} giao dịch POS chờ đồng bộ`
-                  : 'Không có giao dịch POS chờ xử lý'
-                : 'Đang tải...',
-              icon: PackageCheck,
-              tone: 'bg-brand-pink-light text-brand-highlight',
+              id: 'pending',
+              label: 'Cần xử lý / Hoàn tiền',
+              value: overview?.pendingPosTransactionCount,
+              formatValue: v => `${v} giao dịch`,
+              icon: Clock,
+              tone: 'bg-state-warning-soft text-state-warning-icon',
             },
-          ] satisfies ShopSummaryCard<'pos' | 'commission' | 'buyout' | 'onSale'>[]
+          ] satisfies ShopSummaryCard<ReportSummaryId>[]
         }
       />
 
-      {overview ? (
-        <>
-
-          {/* Report Switcher Tabs */}
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ['pos', 'Doanh thu POS'],
-                ['commission', 'Hoa hồng ký gửi'],
-                ['buyout', 'Mua đứt & Lợi nhuận'],
-              ] as const
-            ).map(([tab, label]) => (
-              <Button
-                key={tab}
-                variant={activeReport === tab ? 'primary' : 'outline'}
-                size="sm"
-                onClick={() => {
-                  setActiveReport(tab);
-                  setPage(1);
-                }}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-
-          {/* Active Report Section */}
-          {activeReport === 'pos' && posReport && (
-            <PosReportSection
-              report={posReport}
-              paymentMethod={paymentMethod}
-              onPaymentMethodChange={val => {
-                setPaymentMethod(val);
-                setPage(1);
-              }}
-              columns={posColumns}
-              page={page}
-              onPageChange={setPage}
-              loading={loading}
-            />
-          )}
-
-          {activeReport === 'commission' && commissionReport && (
-            <CommissionReportSection
-              report={commissionReport}
-              columns={commissionColumns}
-              page={page}
-              onPageChange={setPage}
-              loading={loading}
-            />
-          )}
-
-          {activeReport === 'buyout' && buyoutReport && (
-            <BuyoutReportSection
-              report={buyoutReport}
-              columns={buyoutColumns}
-              page={page}
-              onPageChange={setPage}
-              loading={loading}
-            />
-          )}
-        </>
+      {overview && posReport ? (
+        <PosReportSection
+          overview={overview}
+          cashTotal={cashTotal ?? 0}
+          vietQrTotal={vietQrTotal ?? 0}
+          report={posReport}
+          paymentMethod={paymentMethod}
+          onPaymentMethodChange={val => {
+            setPaymentMethod(val);
+            setPage(1);
+          }}
+          columns={posColumns}
+          page={page}
+          onPageChange={setPage}
+          loading={loading}
+          chartsSectionRef={chartsSectionRef}
+          transactionsSectionRef={transactionsSectionRef}
+        />
       ) : null}
 
       {/* Detail Modal */}
       <Modal
-        open={detailModal !== null}
-        onClose={() => setDetailModal(null)}
-        title={
-          detailModal?.kind === 'pos'
-            ? `Chi tiết hóa đơn ${detailModal.row.invoiceNumber}`
-            : detailModal?.kind === 'commission'
-              ? `Chi tiết lệnh chi ${detailModal.row.payoutNumber}`
-              : detailModal?.kind === 'buyout'
-                ? `Chi tiết sản phẩm ${detailModal.row.barcode}`
-                : ''
-        }
+        open={detailRow !== null}
+        onClose={() => setDetailRow(null)}
+        title={detailRow ? `Chi tiết hóa đơn ${detailRow.invoiceNumber}` : ''}
       >
-        {detailModal?.kind === 'pos' && (
+        {detailRow && (
           <div className="space-y-2 text-sm text-ink">
-            <p>Mã hóa đơn: <strong>{detailModal.row.invoiceNumber}</strong></p>
-            <p>Thời gian thu: {dateTime(detailModal.row.occurredAt)}</p>
-            <p>Phương thức: {detailModal.row.paymentMethod}</p>
-            <p>Số sản phẩm: {detailModal.row.itemCount}</p>
-            <p>Thu ngân: {detailModal.row.cashierName || '—'}</p>
-            <p>Số tiền: <strong className="text-brand-highlight">{money(detailModal.row.amount)}</strong></p>
-          </div>
-        )}
-        {detailModal?.kind === 'commission' && (
-          <div className="space-y-2 text-sm text-ink">
-            <p>Mã lệnh chi: <strong>{detailModal.row.payoutNumber}</strong></p>
-            <p>Hợp đồng: {detailModal.row.contractNumber}</p>
-            <p>Khách hàng: {detailModal.row.customerName || '—'}</p>
-            <p>Hoàn tất lúc: {dateTime(detailModal.row.completedAt)}</p>
-            <p>Doanh số bán: {money(detailModal.row.saleProceedsAmount)}</p>
-            <p>Hoa hồng cửa hàng: <strong className="text-state-success-strong">{money(detailModal.row.commissionAmount)}</strong></p>
-            <p>Phí dịch vụ: {money(detailModal.row.serviceFeeAmount)}</p>
-            <p>Thực chi khách: <strong>{money(detailModal.row.netPayoutAmount)}</strong></p>
-          </div>
-        )}
-        {detailModal?.kind === 'buyout' && (
-          <div className="space-y-2 text-sm text-ink">
-            <p>Sản phẩm: <strong>{detailModal.row.productName}</strong> ({detailModal.row.barcode})</p>
-            <p>Phiếu thu mua: {detailModal.row.buyoutNumber || '—'}</p>
-            <p>Hóa đơn bán: {detailModal.row.invoiceNumber}</p>
-            <p>Thời điểm bán: {dateTime(detailModal.row.soldAt)}</p>
-            <p>Giá thu mua: {money(detailModal.row.purchasePrice)}</p>
-            <p>Giá bán lại: {money(detailModal.row.salePrice)}</p>
-            <p>Lợi nhuận ròng: <strong className="text-state-success-strong">{money(detailModal.row.profit)}</strong></p>
+            <p>Mã hóa đơn: <strong>{detailRow.invoiceNumber}</strong></p>
+            <p>Thời gian thu: {dateTime(detailRow.occurredAt)}</p>
+            <p>Phương thức: {formatPaymentMethodLabel(detailRow.paymentMethod)}</p>
+            <p>Số sản phẩm: {detailRow.itemCount}</p>
+            <p>Thu ngân: {detailRow.cashierName || '—'}</p>
+            <p>Số tiền: <strong className="text-brand-highlight">{money(detailRow.amount)}</strong></p>
           </div>
         )}
       </Modal>
@@ -519,6 +545,9 @@ export const ReportsDashboard: React.FC = () => {
 };
 
 function PosReportSection({
+  overview,
+  cashTotal,
+  vietQrTotal,
   report,
   paymentMethod,
   onPaymentMethodChange,
@@ -526,7 +555,12 @@ function PosReportSection({
   page,
   onPageChange,
   loading,
+  chartsSectionRef,
+  transactionsSectionRef,
 }: {
+  overview: ReportOverview;
+  cashTotal: number;
+  vietQrTotal: number;
   report: PosRevenueReport;
   paymentMethod: string;
   onPaymentMethodChange: (v: string) => void;
@@ -534,53 +568,27 @@ function PosReportSection({
   page: number;
   onPageChange: (p: number) => void;
   loading: boolean;
+  chartsSectionRef: React.RefObject<HTMLDivElement | null>;
+  transactionsSectionRef: React.RefObject<HTMLDivElement | null>;
 }) {
-  const cash = report.breakdown.find(b => b.method === 'Cash');
-  const vietQr = report.breakdown.find(b => b.method === 'VietQr');
-  const peak = report.series.reduce<OverviewSeriesPoint | null>(
+  const peak = overview.series.reduce<OverviewSeriesPoint | null>(
     (best, cur) => (!best || cur.posTotalRevenue > best.posTotalRevenue ? cur : best),
     null,
   );
   const peakPct =
-    peak && report.totalRevenue > 0
-      ? ((peak.posTotalRevenue * 100) / report.totalRevenue).toFixed(1)
+    peak && overview.posRevenue > 0
+      ? ((peak.posTotalRevenue * 100) / overview.posRevenue).toFixed(1)
       : '0.0';
 
-  const cashPct = cash?.percentage ?? 0;
-  const qrPct = vietQr?.percentage ?? 0;
+  const cashPct = overview.posRevenue > 0 ? Math.round((cashTotal * 1000) / overview.posRevenue) / 10 : 0;
+  const qrPct = overview.posRevenue > 0 ? Math.round((vietQrTotal * 1000) / overview.posRevenue) / 10 : 0;
+
+  const animCashAmount = useAnimatedNumber(cashTotal, 620) ?? 0;
+  const animQrAmount = useAnimatedNumber(vietQrTotal, 620) ?? 0;
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Card className="!bg-white !p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-muted">
-            <Banknote size={15} className="text-brand-blue" />
-            <span>TIỀN MẶT</span>
-          </div>
-          <p className="mt-1.5 text-xl font-bold text-ink tabular-nums">{money(cash?.amount ?? 0)}</p>
-          <p className="text-xs text-muted">{cash?.transactionCount ?? 0} giao dịch đã ghi nhận</p>
-        </Card>
-        <Card className="!bg-white !p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-muted">
-            <QrCode size={15} className="text-brand-pink" />
-            <span>VIETQR</span>
-          </div>
-          <p className="mt-1.5 text-xl font-bold text-ink tabular-nums">{money(vietQr?.amount ?? 0)}</p>
-          <p className="text-xs text-muted">{vietQr?.transactionCount ?? 0} giao dịch đã xác nhận</p>
-        </Card>
-        <Card className="!bg-white !p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-muted">
-            <Clock size={15} className="text-state-warning-icon" />
-            <span>CẦN XỬ LÝ / HOÀN TIỀN</span>
-          </div>
-          <p className="mt-1.5 text-xl font-bold text-ink tabular-nums">
-            {report.pendingTransactionCount} giao dịch
-          </p>
-          <p className="text-xs text-muted">Hoàn tiền trong kỳ: {money(report.refundedAmount)}</p>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div ref={chartsSectionRef} className="grid gap-4 lg:grid-cols-3 scroll-mt-4">
         {/* Stacked Bar + Total Line Chart */}
         <Card
           className="lg:col-span-2 !bg-white !p-5"
@@ -599,40 +607,38 @@ function PosReportSection({
               <span className="h-2.5 w-2.5 rounded-full bg-brand-pink" /> VietQR
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-0.5 w-4 bg-brand-ink" /> Tổng doanh thu
+              <span className="h-0.5 w-4 bg-brand-highlight" /> Tổng doanh thu
             </span>
           </div>
-          <PosStackedChart series={report.series} />
+          <PosStackedChart series={overview.series} />
         </Card>
 
         {/* Donut / Breakdown Card */}
         <Card className="!bg-white !p-5" title="Cơ cấu thu tiền">
           <div className="flex flex-col items-center gap-4">
-            <div
-              className="relative flex h-32 w-32 items-center justify-center rounded-full"
-              style={{
-                background:
-                  report.totalRevenue > 0
-                    ? `conic-gradient(var(--color-brand-blue) 0% ${cashPct}%, var(--color-brand-pink) ${cashPct}% ${cashPct + qrPct}%, var(--color-brand-lavender) ${cashPct + qrPct}% 100%)`
-                    : 'var(--color-surface-subtle)',
-              }}
-            >
-              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-white text-sm font-bold text-ink">
-                {report.totalRevenue > 0 ? '100%' : '0%'}
-              </div>
-            </div>
+            <PaymentDonutChart
+              totalRevenue={overview.posRevenue}
+              cashPct={cashPct}
+              qrPct={qrPct}
+            />
             <div className="w-full space-y-2 text-xs">
               <div className="flex justify-between">
-                <span className="font-medium text-ink">Tiền mặt · {cashPct}%</span>
-                <span className="tabular-nums text-muted">{money(cash?.amount ?? 0)}</span>
+                <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+                  <span className="h-2 w-2 rounded-full bg-brand-blue" />
+                  Tiền mặt · {cashPct}%
+                </span>
+                <span className="tabular-nums text-muted">{money(animCashAmount)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="font-medium text-ink">VietQR · {qrPct}%</span>
-                <span className="tabular-nums text-muted">{money(vietQr?.amount ?? 0)}</span>
+                <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+                  <span className="h-2 w-2 rounded-full bg-brand-pink" />
+                  VietQR · {qrPct}%
+                </span>
+                <span className="tabular-nums text-muted">{money(animQrAmount)}</span>
               </div>
               <div className="border-t border-border pt-2 flex justify-between font-bold text-ink">
                 <span>Đối chiếu khớp</span>
-                <span className="tabular-nums">{money(report.totalRevenue)}</span>
+                <span className="tabular-nums">{money(animCashAmount + animQrAmount)}</span>
               </div>
             </div>
           </div>
@@ -640,36 +646,188 @@ function PosReportSection({
       </div>
 
       {/* Details Table */}
-      <Card
-        className="!bg-white !p-4"
-        title="Giao dịch và hóa đơn"
-        actions={
-          <div className="w-44">
-            <Select
-              value={paymentMethod}
-              onChange={e => onPaymentMethodChange(e.target.value)}
-            >
-              <option value="">Tất cả phương thức</option>
-              <option value="Cash">Tiền mặt</option>
-              <option value="VietQr">VietQR</option>
-            </Select>
-          </div>
-        }
+      <div ref={transactionsSectionRef} className="scroll-mt-4">
+        <Card
+          className="!bg-white !p-4"
+          title="Giao dịch và hóa đơn"
+          actions={
+            <div className="w-48">
+              <Combobox
+                ariaLabel="Lọc theo phương thức thanh toán"
+                value={paymentMethod}
+                options={PAYMENT_METHOD_OPTIONS}
+                onChange={onPaymentMethodChange}
+              />
+            </div>
+          }
+        >
+          <Table
+            columns={columns}
+            data={report.details.items}
+            rowKey="transactionId"
+            loading={loading}
+            emptyTitle="Chưa có giao dịch POS thành công trong kỳ"
+          />
+          <Pagination
+            className="mt-4"
+            page={page}
+            totalPages={Math.ceil(report.details.totalCount / report.details.pageSize)}
+            onPageChange={onPageChange}
+          />
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+interface DonutAnimState {
+  cashPct: number;
+  qrPct: number;
+  otherPct: number;
+  centerPct: number;
+}
+
+function PaymentDonutChart({
+  totalRevenue,
+  cashPct,
+  qrPct,
+}: {
+  totalRevenue: number;
+  cashPct: number;
+  qrPct: number;
+}) {
+  const target: DonutAnimState = useMemo(() => {
+    if (totalRevenue <= 0) {
+      return { cashPct: 0, qrPct: 0, otherPct: 0, centerPct: 0 };
+    }
+    return {
+      cashPct,
+      qrPct,
+      otherPct: Math.max(0, 100 - cashPct - qrPct),
+      centerPct: 100,
+    };
+  }, [totalRevenue, cashPct, qrPct]);
+
+  const currentRef = useRef<DonutAnimState>({ cashPct: 0, qrPct: 0, otherPct: 0, centerPct: 0 });
+  const [display, setDisplay] = useState<DonutAnimState>(currentRef.current);
+
+  useEffect(() => {
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+      currentRef.current = target;
+      setDisplay(target);
+      return;
+    }
+
+    const start = currentRef.current;
+    if (
+      start.cashPct === target.cashPct &&
+      start.qrPct === target.qrPct &&
+      start.otherPct === target.otherPct &&
+      start.centerPct === target.centerPct
+    ) {
+      return;
+    }
+
+    let rafId = 0;
+    const startTime = performance.now();
+    const durationMs = 700;
+
+    const step = (now: number) => {
+      const elapsed = Math.min(1, (now - startTime) / durationMs);
+      const eased = 1 - Math.pow(1 - elapsed, 3);
+      const next: DonutAnimState = {
+        cashPct: start.cashPct + (target.cashPct - start.cashPct) * eased,
+        qrPct: start.qrPct + (target.qrPct - start.qrPct) * eased,
+        otherPct: start.otherPct + (target.otherPct - start.otherPct) * eased,
+        centerPct: start.centerPct + (target.centerPct - start.centerPct) * eased,
+      };
+      currentRef.current = next;
+      setDisplay(next);
+      if (elapsed < 1) {
+        rafId = window.requestAnimationFrame(step);
+      } else {
+        currentRef.current = target;
+      }
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [target]);
+
+  const size = 136;
+  const center = size / 2;
+  const radius = 50;
+  const strokeWidth = 20;
+  const circumference = 2 * Math.PI * radius;
+
+  const cashLen = (display.cashPct / 100) * circumference;
+  const qrLen = (display.qrPct / 100) * circumference;
+  const otherLen = (display.otherPct / 100) * circumference;
+  const centerPct = Math.round(display.centerPct);
+
+  return (
+    <div className="relative flex h-[136px] w-[136px] items-center justify-center">
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        role="img"
+        aria-label="Biểu đồ tròn cơ cấu thu tiền"
       >
-        <Table
-          columns={columns}
-          data={report.details.items}
-          rowKey="transactionId"
-          loading={loading}
-          emptyTitle="Chưa có giao dịch POS thành công trong kỳ"
+        <circle
+          cx={center}
+          cy={center}
+          r={radius}
+          fill="none"
+          stroke="var(--color-surface-subtle)"
+          strokeWidth={strokeWidth}
         />
-        <Pagination
-          className="mt-4"
-          page={page}
-          totalPages={Math.ceil(report.details.totalCount / report.details.pageSize)}
-          onPageChange={onPageChange}
-        />
-      </Card>
+        {cashLen > 0.05 && (
+          <circle
+            cx={center}
+            cy={center}
+            r={radius}
+            fill="none"
+            stroke="var(--color-brand-blue)"
+            strokeWidth={strokeWidth}
+            strokeDasharray={`${cashLen} ${circumference}`}
+            strokeDashoffset={0}
+            transform={`rotate(-90 ${center} ${center})`}
+          />
+        )}
+        {qrLen > 0.05 && (
+          <circle
+            cx={center}
+            cy={center}
+            r={radius}
+            fill="none"
+            stroke="var(--color-brand-pink)"
+            strokeWidth={strokeWidth}
+            strokeDasharray={`${qrLen} ${circumference}`}
+            strokeDashoffset={-cashLen}
+            transform={`rotate(-90 ${center} ${center})`}
+          />
+        )}
+        {otherLen > 0.1 && (
+          <circle
+            cx={center}
+            cy={center}
+            r={radius}
+            fill="none"
+            stroke="var(--color-brand-lavender)"
+            strokeWidth={strokeWidth}
+            strokeDasharray={`${otherLen} ${circumference}`}
+            strokeDashoffset={-(cashLen + qrLen)}
+            transform={`rotate(-90 ${center} ${center})`}
+          />
+        )}
+      </svg>
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm font-bold text-ink tabular-nums">
+        {centerPct}%
+      </div>
     </div>
   );
 }
@@ -721,27 +879,126 @@ function formatCompactMoney(value: number): string {
   if (value >= 1_000) {
     return `${Math.round(value / 1_000)}k`;
   }
-  return `${value}`;
+  return `${Math.round(value)}`;
+}
+
+interface BarAnimBucket {
+  bucketKey: string;
+  label: string;
+  cashH: number;
+  qrH: number;
+  totalH: number;
+  totalRevenue: number;
+}
+
+interface BarAnimSnapshot {
+  buckets: BarAnimBucket[];
+  maxVal: number;
 }
 
 function PosStackedChart({ series }: { series: OverviewSeriesPoint[] }) {
-  if (series.length === 0) {
-    return <EmptyState title="Chưa có dữ liệu biểu đồ trong khoảng thời gian này" />;
-  }
-  const maxVal = Math.max(...series.map(s => s.posTotalRevenue), 1);
   const w = 640;
   const h = 215;
-  const padX = 34;
+  const padX = 42;
   const padY = 26;
   const chartW = w - padX * 2;
   const chartH = h - padY * 2;
   const baseY = padY + chartH;
-  const step = chartW / series.length;
+
+  const targetSnapshot: BarAnimSnapshot = useMemo(() => {
+    const maxVal = Math.max(...series.map(s => s.posTotalRevenue), 1);
+    return {
+      maxVal,
+      buckets: series.map(s => ({
+        bucketKey: s.bucketKey,
+        label: s.label,
+        cashH: (s.posCashRevenue / maxVal) * chartH,
+        qrH: (s.posVietQrRevenue / maxVal) * chartH,
+        totalH: (s.posTotalRevenue / maxVal) * chartH,
+        totalRevenue: s.posTotalRevenue,
+      })),
+    };
+  }, [series, chartH]);
+
+  const currentRef = useRef<BarAnimSnapshot>({ buckets: [], maxVal: 1 });
+  const [display, setDisplay] = useState<BarAnimSnapshot>(targetSnapshot);
+
+  useEffect(() => {
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion || series.length === 0) {
+      currentRef.current = targetSnapshot;
+      setDisplay(targetSnapshot);
+      return;
+    }
+
+    const prev = currentRef.current;
+    const prevHadData = prev.buckets.some(b => b.totalH > 0.5);
+    const targetHasData = targetSnapshot.buckets.some(b => b.totalH > 0.5);
+    const drainingToZero = prevHadData && !targetHasData;
+
+    const startBuckets: BarAnimBucket[] = drainingToZero
+      ? prev.buckets
+      : targetSnapshot.buckets.map((tb, idx) => {
+          const matched = prev.buckets[idx];
+          return matched
+            ? { ...matched, bucketKey: tb.bucketKey, label: tb.label }
+            : { bucketKey: tb.bucketKey, label: tb.label, cashH: 0, qrH: 0, totalH: 0, totalRevenue: 0 };
+        });
+    const endBuckets: BarAnimBucket[] = drainingToZero
+      ? prev.buckets.map(b => ({ ...b, cashH: 0, qrH: 0, totalH: 0, totalRevenue: 0 }))
+      : targetSnapshot.buckets;
+
+    const startMax = prevHadData ? prev.maxVal : targetSnapshot.maxVal;
+    const endMax = drainingToZero ? prev.maxVal : targetSnapshot.maxVal;
+
+    let rafId = 0;
+    const startTime = performance.now();
+    const durationMs = drainingToZero ? 520 : 680;
+
+    const step = (now: number) => {
+      const elapsed = Math.min(1, (now - startTime) / durationMs);
+      const eased = 1 - Math.pow(1 - elapsed, 3);
+      const nextBuckets: BarAnimBucket[] = endBuckets.map((eb, idx) => {
+        const sb = startBuckets[idx] ?? eb;
+        return {
+          bucketKey: eb.bucketKey,
+          label: eb.label,
+          cashH: sb.cashH + (eb.cashH - sb.cashH) * eased,
+          qrH: sb.qrH + (eb.qrH - sb.qrH) * eased,
+          totalH: sb.totalH + (eb.totalH - sb.totalH) * eased,
+          totalRevenue: sb.totalRevenue + (eb.totalRevenue - sb.totalRevenue) * eased,
+        };
+      });
+      const nextMax = startMax + (endMax - startMax) * eased;
+      const nextSnap: BarAnimSnapshot = { buckets: nextBuckets, maxVal: nextMax };
+      currentRef.current = nextSnap;
+      setDisplay(nextSnap);
+      if (elapsed < 1) {
+        rafId = window.requestAnimationFrame(step);
+      } else {
+        currentRef.current = targetSnapshot;
+        setDisplay(targetSnapshot);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [targetSnapshot, series.length]);
+
+  if (series.length === 0) {
+    return <EmptyState title="Chưa có dữ liệu biểu đồ trong khoảng thời gian này" />;
+  }
+
+  const activeBuckets = display.buckets.length > 0 ? display.buckets : targetSnapshot.buckets;
+  const activeMax = display.maxVal > 0 ? display.maxVal : 1;
+  const step = chartW / activeBuckets.length;
   const barW = Math.min(26, step * 0.52);
 
-  const curvePoints = series.map((s, idx) => ({
+  const curvePoints = activeBuckets.map((s, idx) => ({
     x: padX + idx * step + step / 2,
-    y: padY + chartH - (s.posTotalRevenue / maxVal) * chartH,
+    y: baseY - s.totalH,
   }));
   const linePath = buildMonotoneSpline(curvePoints, baseY);
   const areaPath =
@@ -753,15 +1010,9 @@ function PosStackedChart({ series }: { series: OverviewSeriesPoint[] }) {
     <div className="w-full overflow-x-auto">
       <svg viewBox={`0 0 ${w} ${h + 24}`} className="w-full min-w-[460px]" role="img" aria-label="Biểu đồ doanh thu POS">
         <defs>
-          <linearGradient id="posLineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="var(--color-brand-pink)" />
-            <stop offset="50%" stopColor="var(--color-brand-lavender)" />
-            <stop offset="100%" stopColor="var(--color-brand-blue)" />
-          </linearGradient>
-          <linearGradient id="posAreaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <linearGradient id="posAreaPink" x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor="var(--color-brand-pink)" stopOpacity="0.22" />
-            <stop offset="65%" stopColor="var(--color-brand-blue)" stopOpacity="0.08" />
-            <stop offset="100%" stopColor="var(--color-brand-blue)" stopOpacity="0" />
+            <stop offset="100%" stopColor="var(--color-brand-pink)" stopOpacity="0" />
           </linearGradient>
         </defs>
 
@@ -771,30 +1022,30 @@ function PosStackedChart({ series }: { series: OverviewSeriesPoint[] }) {
             <g key={ratio}>
               <line x1={padX} y1={y} x2={w - padX} y2={y} stroke="var(--color-border)" strokeDasharray="3 3" />
               <text x={4} y={y + 4} fontSize="10" fill="var(--color-muted)">
-                {Math.round(((maxVal * ratio) / 1_000_000) * 10) / 10}M
+                {Math.round(((activeMax * ratio) / 1_000_000) * 10) / 10}Tr
               </text>
             </g>
           );
         })}
 
-        {areaPath && <path d={areaPath} fill="url(#posAreaGrad)" />}
+        {areaPath && <path d={areaPath} fill="url(#posAreaPink)" />}
 
-        {series.map((s, idx) => {
+        {activeBuckets.map((s, idx) => {
           const x = padX + idx * step + (step - barW) / 2;
-          const cashH = (s.posCashRevenue / maxVal) * chartH;
-          const qrH = (s.posVietQrRevenue / maxVal) * chartH;
+          const cashH = Math.max(0, s.cashH);
+          const qrH = Math.max(0, s.qrH);
           const yCash = baseY - cashH;
           const yQr = yCash - qrH;
           const topY = Math.min(yCash, yQr);
           return (
-            <g key={s.bucketKey}>
-              {cashH > 0 && (
+            <g key={`${s.bucketKey}-${idx}`}>
+              {cashH > 0.3 && (
                 <rect x={x} y={yCash} width={barW} height={cashH} rx={4} fill="var(--color-brand-blue)" />
               )}
-              {qrH > 0 && (
+              {qrH > 0.3 && (
                 <rect x={x} y={yQr} width={barW} height={qrH} rx={4} fill="var(--color-brand-pink)" />
               )}
-              {s.posTotalRevenue > 0 && (
+              {s.totalRevenue > 1 && s.totalH > 1 && (
                 <text
                   x={padX + idx * step + step / 2}
                   y={Math.max(12, topY - 6)}
@@ -803,17 +1054,17 @@ function PosStackedChart({ series }: { series: OverviewSeriesPoint[] }) {
                   fontWeight="700"
                   fill="var(--color-brand-highlight)"
                 >
-                  {formatCompactMoney(s.posTotalRevenue)}
+                  {formatCompactMoney(s.totalRevenue)}
                 </text>
               )}
               <text
                 x={padX + idx * step + step / 2}
                 y={h + 12}
                 textAnchor="middle"
-                fontSize={series.length > 15 ? '9' : '10'}
+                fontSize={activeBuckets.length > 15 ? '9' : '10'}
                 fill="var(--color-muted)"
               >
-                {series.length > 12 && /^\d{2}\/\d{2}$/.test(s.label)
+                {activeBuckets.length > 12 && /^\d{2}\/\d{2}$/.test(s.label)
                   ? s.label.slice(0, 2)
                   : s.label}
               </text>
@@ -821,143 +1072,17 @@ function PosStackedChart({ series }: { series: OverviewSeriesPoint[] }) {
           );
         })}
 
-        {series.length > 1 && (
+        {activeBuckets.length > 1 && (
           <path
             d={linePath}
             fill="none"
-            stroke="url(#posLineGrad)"
-            strokeWidth="2.75"
+            stroke="var(--color-brand-highlight)"
+            strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         )}
       </svg>
-    </div>
-  );
-}
-
-function CommissionReportSection({
-  report,
-  columns,
-  page,
-  onPageChange,
-  loading,
-}: {
-  report: ConsignmentCommissionReport;
-  columns: TableColumn<ConsignmentCommissionDetail>[];
-  page: number;
-  onPageChange: (p: number) => void;
-  loading: boolean;
-}) {
-  const maxVal = Math.max(...report.series.map(s => s.commissionAmount), 1);
-
-  return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Card className="!bg-white !p-4">
-          <p className="text-xs font-semibold text-muted">TỔNG HOA HỒNG ĐÃ HOÀN TẤT</p>
-          <p className="mt-1.5 text-xl font-bold text-state-success-strong tabular-nums">{money(report.totalCommission)}</p>
-        </Card>
-        <Card className="!bg-white !p-4">
-          <p className="text-xs font-semibold text-muted">DOANH SỐ KÝ GỬI LIÊN QUAN</p>
-          <p className="mt-1.5 text-xl font-bold text-ink tabular-nums">{money(report.totalSaleProceeds)}</p>
-        </Card>
-        <Card className="!bg-white !p-4">
-          <p className="text-xs font-semibold text-muted">THỰC CHI CHO KHÁCH</p>
-          <p className="mt-1.5 text-xl font-bold text-ink tabular-nums">{money(report.totalNetPayout)}</p>
-        </Card>
-      </div>
-
-      <Card className="!bg-white !p-5" title="Hoa hồng ký gửi theo kỳ">
-        {report.series.length === 0 ? (
-          <EmptyState title="Chưa có dữ liệu hoa hồng hoàn tất trong kỳ" />
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-            {report.series.map(s => (
-              <div key={s.bucketKey} className="rounded-xl border border-border bg-paper p-3 text-xs">
-                <p className="font-semibold text-muted">{s.label}</p>
-                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface-subtle">
-                  <div
-                    className="h-full rounded-full bg-state-success-solid"
-                    style={{ width: `${Math.round((s.commissionAmount / maxVal) * 100)}%` }}
-                  />
-                </div>
-                <p className="mt-2 font-bold text-ink tabular-nums">{money(s.commissionAmount)}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-
-      <Card className="!bg-white !p-4" title="Chi tiết lệnh chi đã hoàn tất">
-        <Table
-          columns={columns}
-          data={report.details.items}
-          rowKey="payoutId"
-          loading={loading}
-          emptyTitle="Chưa có lệnh chi hoàn tất trong kỳ"
-        />
-        <Pagination
-          className="mt-4"
-          page={page}
-          totalPages={Math.ceil(report.details.totalCount / report.details.pageSize)}
-          onPageChange={onPageChange}
-        />
-      </Card>
-    </div>
-  );
-}
-
-function BuyoutReportSection({
-  report,
-  columns,
-  page,
-  onPageChange,
-  loading,
-}: {
-  report: BuyoutProfitReport;
-  columns: TableColumn<BuyoutProfitDetail>[];
-  page: number;
-  onPageChange: (p: number) => void;
-  loading: boolean;
-}) {
-  return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-4">
-        <Card className="!bg-white !p-4">
-          <p className="text-xs font-semibold text-muted">CHI PHÍ THU MUA TRONG KỲ</p>
-          <p className="mt-1.5 text-xl font-bold text-ink tabular-nums">{money(report.totalPurchaseCost)}</p>
-          <p className="text-xs text-muted">{report.paidBuyoutCount} phiếu đã chi</p>
-        </Card>
-        <Card className="!bg-white !p-4">
-          <p className="text-xs font-semibold text-muted">DOANH THU BÁN LẠI</p>
-          <p className="mt-1.5 text-xl font-bold text-ink tabular-nums">{money(report.resaleRevenue)}</p>
-        </Card>
-        <Card className="!bg-white !p-4">
-          <p className="text-xs font-semibold text-muted">GIÁ VỐN HÀNG ĐÃ BÁN</p>
-          <p className="mt-1.5 text-xl font-bold text-muted tabular-nums">{money(report.resaleCost)}</p>
-        </Card>
-        <Card className="!bg-white !p-4">
-          <p className="text-xs font-semibold text-muted">LỢI NHUẬN BÁN LẠI</p>
-          <p className="mt-1.5 text-xl font-bold text-state-success-strong tabular-nums">{money(report.resaleProfit)}</p>
-        </Card>
-      </div>
-
-      <Card className="!bg-white !p-4" title="Chi tiết sản phẩm mua đứt đã bán">
-        <Table
-          columns={columns}
-          data={report.details.items}
-          rowKey="productId"
-          loading={loading}
-          emptyTitle="Chưa có sản phẩm mua đứt nào được bán và thanh toán trong kỳ"
-        />
-        <Pagination
-          className="mt-4"
-          page={page}
-          totalPages={Math.ceil(report.details.totalCount / report.details.pageSize)}
-          onPageChange={onPageChange}
-        />
-      </Card>
     </div>
   );
 }
