@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { QrCode, Store } from 'lucide-react';
 import { Card } from '@/components/shared';
 import { PosCartWorkspace } from './PosCartWorkspace';
@@ -10,9 +11,19 @@ export interface PosPageProps {
   initialSubTab?: PosSubTab;
 }
 
-export const PosPage: React.FC<PosPageProps> = ({ initialSubTab = 'cart' }) => {
-  const [isVietQrDrawerOpen, setIsVietQrDrawerOpen] = useState(initialSubTab === 'vietqr');
+export const PosPage: React.FC<PosPageProps> = ({ initialSubTab }) => {
+  const [searchParams] = useSearchParams();
+  const urlRequestsVietQr = searchParams.get('tab') === 'vietqr';
+  const [isVietQrDrawerOpen, setIsVietQrDrawerOpen] = useState(
+    initialSubTab === 'vietqr' || urlRequestsVietQr,
+  );
   const [pendingVietQrCount, setPendingVietQrCount] = useState<number>(0);
+
+  useEffect(() => {
+    if (urlRequestsVietQr) {
+      setIsVietQrDrawerOpen(true);
+    }
+  }, [urlRequestsVietQr]);
 
   return (
     <div className="space-y-3.5">
