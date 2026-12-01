@@ -2,9 +2,11 @@ export type ShopNavId =
   | 'pos'
   | 'inventory'
   | 'expiry'
+  | 'withdrawals'
   | 'buyout'
   | 'consignment'
   | 'customers'
+  | 'incidents'
   | 'settlement'
   | 'reports'
   | 'settings'
@@ -14,10 +16,12 @@ export const screenPermissions: Record<ShopNavId, string> = {
   pos: 'screens.pos',
   inventory: 'screens.inventory',
   expiry: 'expiry.read',
+  withdrawals: 'withdrawals.read',
   buyout: 'products.read',
   consignment: 'screens.consignment',
   customers: 'screens.customers',
-  settlement: 'screens.settlement',
+  incidents: 'incidents.read',
+  settlement: 'settlements.read',
   reports: 'screens.reports',
   settings: 'screens.settings',
   accounts: 'screens.accounts',
@@ -27,9 +31,11 @@ export const screenPaths: Record<ShopNavId, string> = {
   pos: '/shop/pos',
   inventory: '/shop/inventory',
   expiry: '/shop/expiry',
+  withdrawals: '/shop/withdrawals',
   buyout: '/shop/buyouts',
   consignment: '/shop/consignment',
   customers: '/shop/customers',
+  incidents: '/shop/incidents',
   settlement: '/shop/settlement',
   reports: '/shop/reports',
   settings: '/shop/settings',
@@ -42,7 +48,9 @@ export const screenByPath: Record<string, ShopNavId> = {
   '/admin/pos': 'pos',
   '/admin/products': 'inventory',
   '/shop/inventory/expiry': 'expiry',
+  '/shop/incidents/new': 'incidents',
   '/admin/buyouts': 'buyout',
+  '/admin/withdrawals': 'withdrawals',
   '/admin/contracts': 'consignment',
   '/admin/customers': 'customers',
   '/admin/settlement': 'settlement',
@@ -52,13 +60,14 @@ export const screenByPath: Record<string, ShopNavId> = {
 };
 
 export const screenOrder: ShopNavId[] = [
-  'reports', 'pos', 'inventory', 'expiry', 'buyout', 'consignment', 'customers',
+  'reports', 'pos', 'inventory', 'expiry', 'withdrawals', 'buyout', 'consignment', 'customers', 'incidents',
   'settlement', 'accounts', 'settings',
 ];
 
 export const screenRequirements: Partial<Record<ShopNavId, string>> = {
   accounts: 'accounts.read',
   consignment: 'appointments.staff.read',
+  reports: 'reports.read',
   settings: 'permissions.manage',
 };
 

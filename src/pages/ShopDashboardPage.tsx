@@ -6,11 +6,14 @@ import { useAuth } from '@/context/AuthContext';
 import { Card, PageHeaderCard } from '@/components/shared';
 import { AppointmentManagement } from '@/components/shop/AppointmentManagement';
 import { AccountManagement } from '@/components/shop/AccountManagement';
-import { FunctionPermissions } from '@/components/shop/FunctionPermissions';
+import { SystemSettingsWorkspace } from '@/components/shop/SystemSettingsWorkspace';
 import { InventoryManagement } from '@/components/shop/InventoryManagement';
 import { ExpiryProcessingPage } from '@/pages/ExpiryProcessingPage';
+import { StaffEarlyWithdrawalsPage } from '@/pages/EarlyWithdrawalsPage';
 import { BuyoutManagement } from '@/components/shop/BuyoutManagement';
-import { SettlementManagement } from '@/components/shop/settlement/SettlementManagement';
+import { IncidentManagement } from '@/components/shop/IncidentManagement';
+import { SettlementManagement } from '@/components/shop/SettlementManagement';
+import { ReportsDashboard } from '@/components/shop/ReportsDashboard';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { PosPage } from '@/components/shop/pos/PosPage';
 import { screenByPath, screenOrder, screenPaths, screenPermissions, screenRequirements, type ShopNavId } from '@/auth/permissions';
@@ -20,6 +23,7 @@ interface ShopDashboardPageProps {
 }
 
 const tabTitles: Record<ShopNavId, { title: string; desc: string }> = {
+  withdrawals: { title: 'Rút Hàng Sớm', desc: 'Duyệt yêu cầu, thu phí và bàn giao hàng rút sớm.' },
   pos: {
     title: 'POS Bán Hàng Trực Tiếp',
     desc: 'Tạo đơn hàng nhanh chóng, quét mã vạch sản phẩm và in hóa đơn bán lẻ tại quầy.',
@@ -43,6 +47,10 @@ const tabTitles: Record<ShopNavId, { title: string; desc: string }> = {
   customers: {
     title: 'Danh Sách Khách Hàng & Người Ký Gửi',
     desc: 'Tra cứu thông tin hồ sơ khách hàng, lịch sử mua sắm và các hợp đồng ký gửi liên quan.',
+  },
+  incidents: {
+    title: 'Sự cố & bồi thường',
+    desc: 'Lập, tra cứu biên bản sự cố hàng ký gửi và theo dõi phê duyệt, bồi thường.',
   },
   settlement: {
     title: 'Quyết Toán Tiền Ký Gửi',
@@ -84,7 +92,6 @@ export const ShopDashboardPage: React.FC<ShopDashboardPageProps> = ({ initialTab
   const currentTabInfo = tabTitles[activeTab];
   const canOpenScreen = (id: ShopNavId) => {
     if (id === 'expiry' && hasRole('Admin')) return true;
-    if (id === 'settlement' && (hasRole('Admin') || hasRole('Manager') || hasRole('Staff'))) return true;
     const required = screenRequirements[id];
     return hasPermission(screenPermissions[id]) && (!required || hasPermission(required));
   };
@@ -129,7 +136,7 @@ export const ShopDashboardPage: React.FC<ShopDashboardPageProps> = ({ initialTab
         {activeTab !== 'consignment' && <h1 className="sr-only">{currentTabInfo.title}</h1>}
 
         {logoutError && <p role="alert" className="mb-4 text-sm text-red-700">Không thể đăng xuất. Vui lòng thử lại.</p>}
-        {activeTab === 'accounts' ? <AccountManagement /> : activeTab === 'consignment' ? <AppointmentManagement /> : activeTab === 'inventory' ? <InventoryManagement /> : activeTab === 'expiry' ? <ExpiryProcessingPage /> : activeTab === 'buyout' ? <BuyoutManagement /> : activeTab === 'pos' ? <PosPage /> : activeTab === 'settings' ? <FunctionPermissions /> : activeTab === 'settlement' ? <SettlementManagement /> : <>
+        {activeTab === 'accounts' ? <AccountManagement /> : activeTab === 'consignment' ? <AppointmentManagement /> : activeTab === 'inventory' ? <InventoryManagement /> : activeTab === 'withdrawals' ? <StaffEarlyWithdrawalsPage /> : activeTab === 'expiry' ? <ExpiryProcessingPage /> : activeTab === 'buyout' ? <BuyoutManagement /> : activeTab === 'pos' ? <PosPage /> : activeTab === 'settings' ? <SystemSettingsWorkspace /> : activeTab === 'incidents' ? <IncidentManagement /> : activeTab === 'settlement' ? <SettlementManagement /> : activeTab === 'reports' ? <ReportsDashboard /> : <>
           <PageHeaderCard
             icon={activeTab === 'customers' ? <Users size={24} aria-hidden="true" /> : <BarChart3 size={24} aria-hidden="true" />}
             title={currentTabInfo.title}

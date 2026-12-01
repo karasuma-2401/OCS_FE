@@ -5,6 +5,13 @@ export interface ConsignmentProduct {
   agreedCommissionRate: number | null; estimatedPayout: number | null;
   detailAvailable: boolean;
   handledAt: string | null;
+  canWithdrawEarly?: boolean;
+  earlyWithdrawalBlockReason?: string | null;
+  earlyWithdrawalFee?: number | null;
+  withdrawal?: ConsignmentWithdrawalInfo | null;
+}
+export interface ConsignmentWithdrawalInfo {
+  id: string; status: string; paymentStatus: string; decisionNote: string | null; requestedAt: string;
 }
 export interface ConsignmentProductDetail extends ConsignmentProduct {
   description: string | null;
@@ -14,11 +21,13 @@ export interface ConsignmentProductDetail extends ConsignmentProduct {
   condition: string | null;
   imageUrls: string[];
   expiryProcessingType: string | null; expiryProcessingStatus: string | null; collectionDeadline: string | null;
+  earlyWithdrawalFeeRate?: number | null;
 }
 export interface Consignment {
   contractId: string; contractNumber: string; appointmentId: string | null;
   signedAt: string; endsAt: string; status: string; expiryHandling: string;
   expiryProcessingType: string | null; expiryProcessingStatus: string | null; collectionDeadline: string | null;
+  earlyWithdrawalFeeRate?: number | null;
   products: ConsignmentProduct[]; estimatedPayout: number | null; settledAmount: number;
   contractDocument: {
     fileName: string;
