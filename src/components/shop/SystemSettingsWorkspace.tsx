@@ -9,16 +9,18 @@ import {
   Badge,
   Button,
   Card,
+  Combobox,
+  DatePicker,
   ErrorState,
   Input,
   Modal,
   PageHeaderCard,
   Pagination,
-  Select,
   SkeletonLoading,
   Table,
   TableDetailButton,
   Toast,
+  type ComboboxOption,
   type TableColumn,
 } from '@/components/shared';
 import { FunctionPermissions } from './FunctionPermissions';
@@ -382,6 +384,34 @@ function SystemParametersPanel({ canUpdate }: { canUpdate: boolean }) {
   );
 }
 
+const ENTITY_TYPE_OPTIONS: ComboboxOption[] = [
+  { value: '', label: 'Tất cả đối tượng' },
+  { value: 'SystemParameter', label: 'Cấu hình hệ thống' },
+  { value: 'RolePermission', label: 'Phân quyền vai trò' },
+  { value: 'Account', label: 'Tài khoản' },
+  { value: 'Payout', label: 'Lệnh chi quyết toán' },
+  { value: 'Buyout', label: 'Phiếu mua đứt' },
+  { value: 'ConsignmentContract', label: 'Hợp đồng ký gửi' },
+  { value: 'IncidentReport', label: 'Biên bản sự cố' },
+];
+
+const ACTION_OPTIONS: ComboboxOption[] = [
+  { value: '', label: 'Tất cả hành động' },
+  { value: 'Create', label: 'Tạo mới' },
+  { value: 'Update', label: 'Cập nhật' },
+  { value: 'Delete', label: 'Xóa' },
+  { value: 'PermissionGranted', label: 'Cấp quyền' },
+  { value: 'PermissionRevoked', label: 'Thu hồi quyền' },
+  { value: 'RoleAssigned', label: 'Gán vai trò' },
+  { value: 'RoleRevoked', label: 'Thu hồi vai trò' },
+];
+
+const ACTOR_TYPE_OPTIONS: ComboboxOption[] = [
+  { value: '', label: 'Tất cả tác nhân' },
+  { value: 'User', label: 'Người dùng' },
+  { value: 'System', label: 'Hệ thống' },
+];
+
 function AuditLogsPanel() {
   const [data, setData] = useState<PagedAuditLogs | null>(null);
   const [loading, setLoading] = useState(true);
@@ -493,78 +523,51 @@ function AuditLogsPanel() {
               setPage(1);
             }}
           />
-          <Select
+          <Combobox
             label="Đối tượng"
             value={entityType}
-            onChange={e => {
-              setEntityType(e.target.value);
+            options={ENTITY_TYPE_OPTIONS}
+            onChange={value => {
+              setEntityType(value);
               setPage(1);
             }}
-          >
-            <option value="">Tất cả đối tượng</option>
-            <option value="SystemParameter">Cấu hình hệ thống</option>
-            <option value="RolePermission">Phân quyền vai trò</option>
-            <option value="Account">Tài khoản</option>
-            <option value="Payout">Lệnh chi quyết toán</option>
-            <option value="Buyout">Phiếu mua đứt</option>
-            <option value="ConsignmentContract">Hợp đồng ký gửi</option>
-            <option value="IncidentReport">Biên bản sự cố</option>
-          </Select>
-          <Select
+          />
+          <Combobox
             label="Hành động"
             value={action}
-            onChange={e => {
-              setAction(e.target.value);
+            options={ACTION_OPTIONS}
+            onChange={value => {
+              setAction(value);
               setPage(1);
             }}
-          >
-            <option value="">Tất cả hành động</option>
-            <option value="Create">Tạo mới</option>
-            <option value="Update">Cập nhật</option>
-            <option value="Delete">Xóa</option>
-            <option value="PermissionGranted">Cấp quyền</option>
-            <option value="PermissionRevoked">Thu hồi quyền</option>
-            <option value="RoleAssigned">Gán vai trò</option>
-            <option value="RoleRevoked">Thu hồi vai trò</option>
-          </Select>
-          <Select
+          />
+          <Combobox
             label="Tác nhân"
             value={actorType}
-            onChange={e => {
-              setActorType(e.target.value);
+            options={ACTOR_TYPE_OPTIONS}
+            onChange={value => {
+              setActorType(value);
               setPage(1);
             }}
-          >
-            <option value="">Tất cả tác nhân</option>
-            <option value="User">Người dùng</option>
-            <option value="System">Hệ thống</option>
-          </Select>
-          <label className="flex flex-col gap-1 text-xs font-medium text-muted">
-            Từ ngày
-            <input
-              type="date"
-              value={from}
-              max={to || undefined}
-              onChange={e => {
-                setFrom(e.target.value);
-                setPage(1);
-              }}
-              className="rounded-control border border-border bg-paper px-3 py-1.5 text-sm text-ink focus:border-brand-pink-focus focus:outline-none"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-muted">
-            Đến ngày
-            <input
-              type="date"
-              value={to}
-              min={from || undefined}
-              onChange={e => {
-                setTo(e.target.value);
-                setPage(1);
-              }}
-              className="rounded-control border border-border bg-paper px-3 py-1.5 text-sm text-ink focus:border-brand-pink-focus focus:outline-none"
-            />
-          </label>
+          />
+          <DatePicker
+            label="Từ ngày"
+            value={from}
+            max={to || undefined}
+            onChange={value => {
+              setFrom(value);
+              setPage(1);
+            }}
+          />
+          <DatePicker
+            label="Đến ngày"
+            value={to}
+            min={from || undefined}
+            onChange={value => {
+              setTo(value);
+              setPage(1);
+            }}
+          />
         </div>
       </Card>
 
