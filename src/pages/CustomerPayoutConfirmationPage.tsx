@@ -258,10 +258,6 @@ export function CustomerPayoutConfirmationPage() {
             <p className="mt-0.5 text-[11px] font-medium text-ink tabular-nums">
               {pendingConfirmationList.length} lệnh chờ đối soát
             </p>
-            <p className="mt-0.5 text-[11px] text-muted flex items-center gap-1">
-              <Clock size={12} className="text-brand-pink-focus" />
-              <span>Cần xác nhận trong vòng 48h</span>
-            </p>
           </Card>
         </button>
 
@@ -290,10 +286,6 @@ export function CustomerPayoutConfirmationPage() {
             <p className="mt-0.5 text-[11px] font-medium text-ink tabular-nums">
               {disputedList.length} lệnh đang chờ đối soát
             </p>
-            <p className="mt-0.5 text-[11px] text-muted flex items-center gap-1">
-              <ShieldAlert size={12} className="text-state-warning-icon" />
-              <span>Đang chờ cửa hàng đối soát và phản hồi</span>
-            </p>
           </Card>
         </button>
 
@@ -321,10 +313,6 @@ export function CustomerPayoutConfirmationPage() {
             </p>
             <p className="mt-0.5 text-[11px] font-medium text-ink tabular-nums">
               {completedList.length} lệnh đã quyết toán
-            </p>
-            <p className="mt-0.5 text-[11px] text-muted flex items-center gap-1">
-              <CheckCircle2 size={12} className="text-state-success" />
-              <span>Quyết toán đã hoàn tất</span>
             </p>
           </Card>
         </button>
