@@ -128,7 +128,12 @@ export function Table<T>({
                       onRowClick(row);
                     }
                   } : undefined}
-                  className={joinClasses("transition-colors hover:bg-surface-active", onRowClick && "cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-pink-focus", selected && selectionAppearance === 'highlight' && "bg-brand-pink-surface")}
+                  className={joinClasses(
+                    "transition-all duration-150 ease-out",
+                    onRowClick && "cursor-pointer hover:bg-brand-pink-surface/60 hover:shadow-xs active:bg-brand-pink-light/40 active:scale-[0.999] focus-visible:outline-2 focus-visible:outline-brand-pink-focus",
+                    !onRowClick && "hover:bg-surface-active",
+                    selected && selectionAppearance === 'highlight' && "bg-brand-pink-surface font-medium"
+                  )}
                 >
                   {columns.map((column, columnIndex) => {
                     const value = column.accessor

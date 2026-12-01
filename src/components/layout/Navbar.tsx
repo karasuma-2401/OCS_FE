@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, ChevronDown, CircleUserRound, LogOut, Menu, X } from 'lucide-react';
+import { ArrowUpRight, Banknote, ChevronDown, CircleUserRound, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { firstAllowedScreen } from '@/auth/permissions';
@@ -12,6 +12,7 @@ const links = [
   { to: '/appointments', label: 'Lịch hẹn', end: false },
   { to: '/my-consignments', label: 'Theo dõi ký gửi', end: false },
   { to: '/my-withdrawals', label: 'Rút hàng sớm', end: false },
+  { to: '/my-payouts', label: 'Xác nhận giải ngân', end: false },
 ];
 
 export function Navbar() {
@@ -19,7 +20,7 @@ export function Navbar() {
   const isCustomer = isAuthenticated && hasRole('Customer');
   const managementPath = isAuthenticated && (hasRole('Admin') || hasRole('Manager') || hasRole('Staff'))
     ? firstAllowedScreen(user?.permissions ?? []) : null;
-  const visibleLinks = links.filter(link => link.to === '/my-consignments' || link.to === '/my-withdrawals' ? isCustomer : link.to !== '/appointments' || (isCustomer
+  const visibleLinks = links.filter(link => link.to === '/my-consignments' || link.to === '/my-withdrawals' || link.to === '/my-payouts' ? isCustomer : link.to !== '/appointments' || (isCustomer
     && (hasPermission('appointments.create') || hasPermission('appointments.own.read'))));
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
@@ -89,6 +90,11 @@ export function Navbar() {
                   bg-transparent px-3 py-[.8rem] text-left text-[.8rem] font-semibold text-[#514b54] hover:bg-[#fbf3f6]
                   hover:text-[#ae6580] disabled:cursor-wait disabled:opacity-60
                 `} onClick={() => setAccountOpen(false)}><CircleUserRound size={17} aria-hidden="true" /> Hồ sơ cá nhân</Link>
+                {isCustomer && <Link to="/my-payouts" className={`
+                  landing-account__item flex w-full cursor-pointer items-center gap-[.7rem] rounded-lg border-0
+                  bg-transparent px-3 py-[.8rem] text-left text-[.8rem] font-semibold text-[#514b54] hover:bg-[#fbf3f6]
+                  hover:text-[#ae6580]
+                `} onClick={() => setAccountOpen(false)}><Banknote size={17} aria-hidden="true" /> Xác nhận giải ngân</Link>}
                 {managementPath && <Link to={managementPath} className="landing-account__item flex w-full items-center gap-[.7rem] rounded-lg px-3 py-[.8rem] text-left text-[.8rem] font-semibold text-[#514b54] hover:bg-[#fbf3f6] hover:text-[#ae6580]" onClick={() => setAccountOpen(false)}>Trang cửa hàng</Link>}
                 <button type="button" className={`
                   landing-account__item flex w-full cursor-pointer items-center gap-[.7rem] rounded-lg border-0
