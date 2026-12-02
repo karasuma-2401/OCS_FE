@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Sparkles,
   ChevronLeft,
@@ -9,6 +10,7 @@ import {
   Store,
 } from 'lucide-react';
 import { appointmentApi } from '@/api/appointmentApi';
+import { parseProblemDetails } from '@/api/auth';
 import type { TimeSlot, Appointment } from '@/types';
 import { AlertBanner, Button, Modal, SkeletonLoading } from '@/components/shared';
 import { useToast } from '@/context/ToastContext';
@@ -47,24 +49,23 @@ export function ConsignBooking({
   const [successAppointment, setSuccessAppointment] = useState<Appointment | null>(null);
 
   // Month navigation
+  const pickDefaultDay = (year: number, month: number) =>
+    year === today.getFullYear() && month === today.getMonth() + 1 ? today.getDate() : 1;
+
   const handlePrevMonth = () => {
-    setSelectedDay(1);
-    if (currentMonth === 1) {
-      setCurrentMonth(12);
-      setCurrentYear((y) => y - 1);
-    } else {
-      setCurrentMonth((m) => m - 1);
-    }
+    const nextMonth = currentMonth === 1 ? 12 : currentMonth - 1;
+    const nextYear = currentMonth === 1 ? currentYear - 1 : currentYear;
+    setCurrentMonth(nextMonth);
+    setCurrentYear(nextYear);
+    setSelectedDay(pickDefaultDay(nextYear, nextMonth));
   };
 
   const handleNextMonth = () => {
-    setSelectedDay(1);
-    if (currentMonth === 12) {
-      setCurrentMonth(1);
-      setCurrentYear((y) => y + 1);
-    } else {
-      setCurrentMonth((m) => m + 1);
-    }
+    const nextMonth = currentMonth === 12 ? 1 : currentMonth + 1;
+    const nextYear = currentMonth === 12 ? currentYear + 1 : currentYear;
+    setCurrentMonth(nextMonth);
+    setCurrentYear(nextYear);
+    setSelectedDay(pickDefaultDay(nextYear, nextMonth));
   };
 
   // Days in current month
@@ -107,6 +108,11 @@ export function ConsignBooking({
       return;
     }
 
+    if (!itemCount.trim()) {
+      setErrorMsg('Vui lòng nhập số món dự kiến.');
+      return;
+    }
+
     const parsedCount = parseInt(itemCount, 10);
     const safeCount = Number.isNaN(parsedCount) || parsedCount < 1 ? 1 : Math.min(50, parsedCount);
 
@@ -130,10 +136,12 @@ export function ConsignBooking({
         window.dispatchEvent(new CustomEvent('ocs:notification:refresh'));
       }
       if (onBookingSuccess) onBookingSuccess(created);
-    } catch {
-      setErrorMsg('Không thể đặt lịch. Vui lòng kiểm tra thông tin và thử lại.');
+    } catch (err: unknown) {
+      const problem = parseProblemDetails(err);
+      const detailMessage = problem.detail || problem.title || 'Không thể đặt lịch. Vui lòng kiểm tra thông tin và thử lại.';
+      setErrorMsg(detailMessage);
       toast.error('Không thể đặt lịch hẹn', {
-        description: 'Vui lòng kiểm tra lại khung giờ và thử lại.',
+        description: detailMessage,
       });
     } finally {
       setSubmitting(false);
@@ -405,16 +413,16 @@ export function ConsignBooking({
                 </div>
                 <div className="flex items-start gap-2">
                   <Check size={14} className="text-brand-highlight shrink-0 mt-0.5" />
-                  <span>Được nhận tiền mặt hoặc chuyển khoản ngay khi hoàn tất đợt bán.</span>
+                  <span>Được chuyển khoản minh bạch khi hoàn tất quyết toán đợt ký gửi.</span>
                 </div>
               </div>
 
-              <a
-                href="/consign"
+              <Link
+                to="/consign"
                 className="inline-flex items-center gap-1 text-xs font-bold text-brand-highlight hover:text-brand-ink hover:underline pt-1 transition"
               >
                 Xem quy chuẩn các đợt ký gửi <ArrowRight size={13} />
-              </a>
+              </Link>
             </div>
           </div>
         </div>
