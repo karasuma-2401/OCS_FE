@@ -23,7 +23,6 @@ new Function('require', 'module', 'exports', compiled)(name => {
   if (name === 'lucide-react') return new Proxy({}, { get: () => () => null });
   if (name === 'react-router-dom') return { Link: wrapper, useNavigate: () => path => { navigatedTo = path; }, useSearchParams: () => [new URLSearchParams(query), () => {}] };
   if (name === './buyout/BuyoutCreateForm') return { BuyoutCreateForm: wrapper };
-  if (name === './buyout/BuyoutApprovalConfigModal') return { BuyoutApprovalConfigModal: () => null };
   if (name === './ShopSummaryStrip') return { ShopSummaryStrip: () => null };
   if (name === './ListFilterChips') return { ListFilterChips: () => null };
   if (name.startsWith('@/api/')) return {};
@@ -35,7 +34,7 @@ test('buyout review controls require both an eligible role and approval permissi
   let html = renderToStaticMarkup(React.createElement(moduleObject.exports.BuyoutManagement));
   assert.match(html, /Chờ duyệt/);
   assert.match(html, /Lập phiếu/);
-  assert.match(html, /Cấu hình tự duyệt/);
+  assert.doesNotMatch(html, /Cấu hình tự duyệt/);
   roles = ['Staff'];
   html = renderToStaticMarkup(React.createElement(moduleObject.exports.BuyoutManagement));
   assert.doesNotMatch(html, /aria-pressed="false"[^>]*>Chờ duyệt/);

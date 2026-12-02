@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Banknote, ClipboardCheck, FileText, Plus, Printer, RefreshCw, Search, Settings, X, Clock3, CheckCircle2 } from 'lucide-react';
+import { Banknote, ClipboardCheck, FileText, Plus, Printer, RefreshCw, Search, X, Clock3, CheckCircle2 } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { buyoutsApi, type Buyout, type BuyoutReceipt } from '@/api/buyouts';
 import { inventoryApi, type InventoryLocation } from '@/api/inventory';
@@ -9,7 +9,6 @@ import { Badge, Button, Card, Combobox, EmptyState, ErrorState, Input, Modal, Pa
 import { ShopSummaryStrip, type ShopSummaryCard } from './ShopSummaryStrip';
 import { ListFilterChips, type ListFilterChip } from './ListFilterChips';
 import { useAuth } from '@/context/AuthContext';
-import { BuyoutApprovalConfigModal } from './buyout/BuyoutApprovalConfigModal';
 
 const PAGE_SIZE = 10;
 const labels: Record<Buyout['status'], [string, BadgeVariant]> = {
@@ -53,7 +52,6 @@ export function BuyoutManagement() {
   const [agreed, setAgreed] = useState(false);
   const [paid, setPaid] = useState(false);
   const [notice, setNotice] = useState('');
-  const [configOpen, setConfigOpen] = useState(false);
   const listRequestId = useRef(0);
   const detailRequestId = useRef(0);
   const openedFromLink = useRef<string | null>(null);
@@ -162,8 +160,7 @@ export function BuyoutManagement() {
   ];
 
   return <div className="space-y-5">
-    <PageHeaderCard icon={<Banknote size={23} />} title="Thu mua đứt" description="Lập phiếu, xét duyệt và theo dõi việc chi tiền thu mua." actions={<div className="flex flex-wrap items-center gap-2">{canReview && <Button variant="outline" onClick={() => setConfigOpen(true)} startIcon={<Settings size={18} />}>Cấu hình tự duyệt</Button>}{canCreate && <Button onClick={() => navigate('/shop/reception/new?direct=1&type=buyout&from=buyouts')} startIcon={<Plus size={18} />}>Lập phiếu</Button>}</div>} />
-    {canReview && <BuyoutApprovalConfigModal open={configOpen} onClose={() => setConfigOpen(false)} />}
+    <PageHeaderCard icon={<Banknote size={23} />} title="Thu mua đứt" description="Lập phiếu, xét duyệt và theo dõi việc chi tiền thu mua." actions={canCreate && <Button onClick={() => navigate('/shop/reception/new?direct=1&type=buyout&from=buyouts')} startIcon={<Plus size={18} />}>Lập phiếu</Button>} />
     {notice && typeof document !== 'undefined' && createPortal(<div className="fixed right-4 top-4 z-[3000] w-[calc(100%-2rem)] max-w-md animate-in fade-in slide-in-from-right-4 duration-300 motion-reduce:animate-none"><Toast variant="success" title="Thành công" message={notice} onClose={() => setNotice('')} /></div>, document.body)}
     <ShopSummaryStrip cards={summaryCards} loading={loading} activeQuickFilter={query ? null : effectiveStatus} onSelectQuickFilter={value => { setSearch(''); setQuery(''); selectStatus(value); }} gridClassName="grid-cols-2 xl:grid-cols-4" ariaLabel="Thống kê nhanh thu mua đứt" loadingLabel="Đang tải thống kê thu mua…" />
     <Card className="min-w-0 !bg-white !p-0">
