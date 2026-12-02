@@ -147,6 +147,14 @@ export const VerifyOtpPage: React.FC = () => {
     inputRefs.current[focusIndex]?.focus();
   };
 
+  useEffect(() => {
+    if (!isSuccess) return;
+    const timer = window.setTimeout(() => {
+      navigate('/login', { replace: true });
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [isSuccess, navigate]);
+
   // Verify OTP submission
   const handleVerify = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -164,10 +172,6 @@ export const VerifyOtpPage: React.FC = () => {
       });
 
       setIsSuccess(true);
-      // Auto-redirect to login after 2.5s
-      setTimeout(() => {
-        navigate('/login', { replace: true });
-      }, 2500);
     } catch (err: unknown) {
       const problem = parseProblemDetails(err);
 
