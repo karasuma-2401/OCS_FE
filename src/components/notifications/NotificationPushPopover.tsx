@@ -8,12 +8,14 @@ interface NotificationPushPopoverProps {
   fcm: NotificationCenterContextValue['fcm'] | undefined;
   toggling: boolean;
   onTogglePush: (enable: boolean) => Promise<void>;
+  compact?: boolean;
 }
 
 export function NotificationPushPopover({
   fcm,
   toggling,
   onTogglePush,
+  compact = false,
 }: NotificationPushPopoverProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -61,25 +63,19 @@ export function NotificationPushPopover({
 
   return (
     <div ref={rootRef} className="relative inline-block">
-      <button
+      <Button
         type="button"
+        variant="outline"
+        size={compact ? 'md' : 'sm'}
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-highlight ${
-          open
-            ? 'border-brand-highlight bg-brand-pink-surface text-brand-ink'
-            : 'border-border bg-paper text-ink hover:border-brand-highlight/60 hover:bg-brand-pink-surface/50'
-        }`}
+        className={`${compact ? 'h-11 w-44' : 'min-h-9'} ${open ? 'border-brand-highlight bg-brand-pink-surface' : ''}`}
+        startIcon={<span className={`h-2 w-2 shrink-0 rounded-full ${statusDotClass}`} aria-hidden="true" />}
+        endIcon={<ChevronDown size={14} aria-hidden="true" className={`shrink-0 text-muted transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />}
       >
-        <span className={`h-2 w-2 shrink-0 rounded-full ${statusDotClass}`} aria-hidden="true" />
-        <span className="whitespace-nowrap">{triggerLabel}</span>
-        <ChevronDown
-          size={14}
-          aria-hidden="true"
-          className={`text-muted transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
-        />
-      </button>
+        <span className="whitespace-nowrap">{compact ? (fcm.isPushActive ? 'Đang bật' : isBlocked ? 'Bị chặn' : isUnavailable ? 'Chưa khả dụng' : 'Đang tắt') : triggerLabel}</span>
+      </Button>
 
       {open && (
         <div
