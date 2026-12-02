@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLinkedRecord } from './customers/useLinkedRecord';
 import { appointmentApi } from '@/api/appointmentApi';
-import { Badge, Button, Card, Combobox, DatePicker, DetailPanel, DetailSplitLayout, Input, Modal, PageHeaderCard, Table, DetailIconButton, Toast, type TableColumn } from '@/components/shared';
+import { AlertBanner, Badge, Button, Card, Combobox, DatePicker, DetailPanel, DetailSplitLayout, Input, Modal, PageHeaderCard, Table, DetailIconButton, Toast, type TableColumn } from '@/components/shared';
 import { useAuth } from '@/context/AuthContext';
 import type { Appointment, AppointmentStatus } from '@/types';
 
@@ -13,6 +14,8 @@ const displayDate = (date: string) => date.split('-').reverse().join('/');
 export function AppointmentManagement({ onSwitchRole }: { onSwitchRole?: () => void } = {}) {
   const { hasPermission, hasRole } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const linked = useLinkedRecord(params.get('appointmentId'), appointmentApi.getById);
   const canUpdate = hasRole('Admin') || hasPermission('appointments.staff.update');
   const canReceive = hasRole('Admin') || (hasPermission('appointments.staff.reception') && hasPermission('customers.read'));
   const canManage = hasRole('Admin') || hasRole('Manager');
@@ -31,7 +34,10 @@ export function AppointmentManagement({ onSwitchRole }: { onSwitchRole?: () => v
   const [busy, setBusy] = useState(false);
   const detailRef = useRef<HTMLElement>(null);
   const today = localDate(new Date());
-  const selected = items.find(item => item.id === selectedId) || null;
+  const selected = items.find(item => item.id === selectedId) || (linked.record?.id === selectedId ? linked.record : null);
+  useEffect(() => {
+    if (linked.record) { setDateMode('date'); setDate(linked.record.appointmentDate); setStatus(''); setSelectedId(linked.record.id); }
+  }, [linked.record]);
 
   useEffect(() => {
     let active = true;
@@ -92,6 +98,7 @@ export function AppointmentManagement({ onSwitchRole }: { onSwitchRole?: () => v
   ];
 
   return <section className="space-y-5" aria-labelledby="appointments-title">
+    {linked.error && <AlertBanner variant="error" message={linked.error} action={{ label: 'Thử lại', onClick: linked.retry }} />}
     {notice && <Toast variant="success" title="Thành công" message={notice} onClose={() => setNotice('')} />}
     <PageHeaderCard titleId="appointments-title" icon={<CalendarDays size={24} />} title="Lịch hẹn và tiếp nhận" description="Xem lịch hẹn và tiếp nhận khách ký gửi." actions={<>{onSwitchRole && <Button variant="outline" onClick={onSwitchRole}>Đổi vai trò</Button>}{canManage && <Button variant="outline" onClick={() => navigate('/shop/appointment-slots')}>Quản lý khung giờ</Button>}{canReceive && <Button onClick={() => navigate('/shop/reception/new?direct=1')}>Tiếp nhận khách trực tiếp</Button>}</>} />
     <DetailSplitLayout open={Boolean(selected)}>

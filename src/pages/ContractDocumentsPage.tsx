@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { LinkedContractModal } from '@/components/shop/customers/LinkedContractModal';
 import { FileCog, FileText, Printer, RotateCcw, Search, Tag } from 'lucide-react';
 import { barcodeApi, type BarcodeLabelProduct } from '@/api/barcode';
 import { BarcodePrintDialog } from '@/components/shop/BarcodeLabels';
@@ -23,6 +24,8 @@ const statusVariants: Record<string, 'success' | 'info' | 'danger' | 'neutral'> 
 };
 
 export function ContractListPage() {
+  const [params, setParams] = useSearchParams();
+  const linkedContractId = params.get('contractId');
   const { hasRole } = useAuth();
   const permitted = hasRole('Admin') || hasRole('Manager');
   const [page, setPage] = useState(1);
@@ -80,6 +83,7 @@ export function ContractListPage() {
         </Link>
       }
     >
+      {linkedContractId && <LinkedContractModal id={linkedContractId} onClose={() => setParams(current => { const next = new URLSearchParams(current); next.delete('contractId'); return next; }, { replace: true })} />}
       <Card
         title="Danh sách hợp đồng"
         description={items.length > 0 ? 'Danh sách các hợp đồng dịch vụ ký gửi đã lập tại cửa hàng.' : 'Hiện chưa có hợp đồng nào trong danh sách.'}

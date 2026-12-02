@@ -80,6 +80,7 @@ test('customer tabs preselect the linked product, preserve selection and show tr
   globalThis.window = { addEventListener() {}, removeEventListener() {} };
   try {
     const page = load('../src/pages/EarlyWithdrawalsPage.tsx', {
+      '@/components/shop/customers/useLinkedRecord': { useLinkedRecord: () => ({ record: null, error: '', retry() {} }) },
       react: state.react, 'lucide-react': icons,
       'react-router-dom': { Link: wrap, useSearchParams: () => [params, next => { params = typeof next === 'function' ? next(params) : new URLSearchParams(next); }] },
       '@/api/earlyWithdrawals': { earlyWithdrawalsApi: { eligible: async () => [eligible], detail: async () => ({ id: 'request-1' }) } },

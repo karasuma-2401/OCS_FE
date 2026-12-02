@@ -65,6 +65,7 @@ export const screenOrder: ShopNavId[] = [
 ];
 
 export const screenRequirements: Partial<Record<ShopNavId, string>> = {
+  customers: 'customers.read',
   accounts: 'accounts.read',
   consignment: 'appointments.staff.read',
   reports: 'reports.read',

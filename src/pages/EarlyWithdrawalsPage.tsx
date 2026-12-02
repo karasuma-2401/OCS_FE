@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useLinkedRecord } from '@/components/shop/customers/useLinkedRecord';
 import { ClipboardList, PackageMinus, RefreshCw, Search, X } from 'lucide-react';
 import { earlyWithdrawalsApi, type EarlyWithdrawal, type EligibleWithdrawalProduct } from '@/api/earlyWithdrawals';
-import { AlertBanner, Button, Card, EmptyState, ErrorState, Input, PageHeaderCard, SkeletonLoading, Table, type TableColumn } from '@/components/shared';
+import { AlertBanner, Button, Card, EmptyState, ErrorState, Input, Modal, PageHeaderCard, SkeletonLoading, Table, type TableColumn } from '@/components/shared';
 import { ListFilterChips } from '@/components/shop/ListFilterChips';
 import { WithdrawalRequestsTable } from '@/components/shared/WithdrawalRequestsTable';
 import { WithdrawalDetailsModal } from '@/components/shared/WithdrawalDetailsModal';
@@ -130,12 +131,19 @@ export function CustomerEarlyWithdrawalsPage() {
   </div>;
 }
 
+const loadStaffWithdrawal = (id: string) => earlyWithdrawalsApi.detail(false, id);
+
 export function StaffEarlyWithdrawalsPage() {
+  const [params, setParams] = useSearchParams();
+  const linkedId = params.get('requestId');
+  const linked = useLinkedRecord(linkedId, loadStaffWithdrawal);
+  const closeLinked = () => setParams(current => { const next = new URLSearchParams(current); next.delete('requestId'); return next; }, { replace: true });
   const [refresh, setRefresh] = useState(0);
   const [selected, setSelected] = useState<EarlyWithdrawal | null>(null);
   return <section className="space-y-5 text-ink">
     <PageHeaderCard icon={<PackageMinus size={24} />} title="Xử lý rút hàng sớm" description="Duyệt yêu cầu, ghi nhận phí đã thu và xác nhận giao đủ hàng cho khách." />
-    <WithdrawalRequestsTable customer={false} refresh={refresh} onSelect={setSelected} />
+    <WithdrawalRequestsTable customer={false} refresh={refresh} onSelect={item => { if (linkedId) closeLinked(); setSelected(item); }} />
     {selected && <WithdrawalDetailsModal key={selected.id} item={selected} customer={false} onClose={() => setSelected(null)} onUpdated={() => setRefresh(x => x + 1)} />}
+    {linkedId && (linked.record ? <WithdrawalDetailsModal key={linkedId} item={linked.record} customer={false} onClose={closeLinked} onUpdated={() => setRefresh(x => x + 1)} /> : <Modal open title="Chi tiết rút hàng sớm" onClose={closeLinked}>{linked.error ? <ErrorState title="Không thể mở yêu cầu" description={linked.error} onRetry={linked.retry} /> : <SkeletonLoading variant="cards" count={2} />}</Modal>)}
   </section>;
 }
