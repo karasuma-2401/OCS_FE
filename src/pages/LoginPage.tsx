@@ -168,6 +168,7 @@ export const LoginPage: React.FC = () => {
           Đăng nhập để tiếp tục khám phá cùng OCS.
         </p>
 
+        {(location.state as { sessionNotice?: string } | null)?.sessionNotice && <AlertBanner variant="success" message={(location.state as { sessionNotice: string }).sessionNotice} />}
         {formError && (
           <div className="mb-4">
             <AlertBanner

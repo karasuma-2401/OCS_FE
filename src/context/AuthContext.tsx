@@ -184,7 +184,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
     await clearFirebaseRegistration();
-    await apiLogout();
+    try {
+      await apiLogout();
+    } catch (error) {
+      // Password changes and deactivation already revoke the current session.
+      if ((error as { response?: { status?: number } }).response?.status !== 401) throw error;
+    }
     setUser(null);
     setExpiresAt(null);
     setStatus('anonymous');
