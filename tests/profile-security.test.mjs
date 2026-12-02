@@ -22,6 +22,7 @@ test('profile editing validates input, prevents duplicate saves and updates auth
     const guard = { current: false };
     const calls = [], updates = [];
     const { ProfileInformation } = compile('../src/components/customer/profile/ProfileFeatures.tsx', {
+      'lucide-react': new Proxy({}, { get: () => () => null }),
       react: { ...React, useRef: () => guard, useState: () => { const i = cursor++; return [slots[i], value => { slots[i] = value; }]; } },
       'react-router-dom': { Link: () => null },
       '@/context/AuthContext': { useAuth: () => ({ user: { fullName: 'Old', phoneNumber: '0912345678' }, expiresAt: '2030-01-01', setAuthenticatedUser: value => updates.push(value) }) },
@@ -122,13 +123,14 @@ test('profile displays registration fields and restricts customer shortcuts and 
     const loadedData = { sessions: [], summary: internal ? null : { onSale: 0, upcomingAppointments: 0, pendingPayout: 0, nextAppointment: null } };
     const auth = { useAuth: () => ({ user: { fullName: 'Profile User', email: 'profile@example.com', phoneNumber: '0912345678', roles: [internal ? 'Admin' : 'Customer'], permissions: [] }, isStaffOrAdmin: internal, logout: async () => {} }) };
     const features = compile('../src/components/customer/profile/ProfileFeatures.tsx', {
+      'lucide-react': new Proxy({}, { get: () => () => null }),
       '@/context/AuthContext': auth,
       'react-router-dom': { Link: ({ children }) => React.createElement('a', null, children) },
       '@/api/profile': { profileApi: {} },
       '@/components/shared': {
         Card: ({ children }) => React.createElement('section', null, children),
         Form: ({ children }) => React.createElement('form', null, children),
-        Input: ({ label, ...props }) => React.createElement('label', null, label, React.createElement('input', props)),
+        Input: ({ label, endAdornment, helperText, ...props }) => React.createElement('label', null, label, React.createElement('input', props), endAdornment, helperText),
         Button: ({ children }) => React.createElement('button', null, children),
         AlertBanner: () => null,
         Badge: ({ children }) => React.createElement('span', null, children),
