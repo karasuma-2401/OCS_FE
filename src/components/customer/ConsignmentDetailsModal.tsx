@@ -6,6 +6,7 @@ import { ProductImageGallery, type ProductGalleryImage } from '@/components/cust
 import { ConsignmentProductStatus } from '@/components/customer/ConsignmentProductStatus';
 import { AlertBanner, Badge, Button, Card, EmptyState, ErrorState, Input, Loading, Modal, Pagination, Skeleton, SkeletonLoading, Table, TableDetailButton, type BadgeVariant, type TableColumn } from '@/components/shared';
 import { settlementsApi, type Payout } from '@/api/settlements';
+import { useToast } from '@/context/ToastContext';
 
 const PRODUCTS_PER_PAGE = 5;
 const contractStatuses: Record<string, [string, BadgeVariant]> = {
@@ -39,7 +40,7 @@ const productColumns: TableColumn<ConsignmentProduct>[] = [
   { key: 'estimatedPayout', header: 'Dự kiến nhận', render: product => <strong className="whitespace-nowrap text-brand-highlight">{money(product.estimatedPayout)}</strong> },
 ];
 
-export function ConsignmentDetailsModal({ item, onClose }: { item: Consignment | null; onClose: () => void }) {
+export function ConsignmentDetailsModal({ item, onClose, onPayoutConfirmed }: { item: Consignment | null; onClose: () => void; onPayoutConfirmed?: () => void }) {
   const navigate = useNavigate();
   const [mode, setMode] = useState<'details' | 'document' | 'product'>('details');
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
@@ -134,7 +135,7 @@ export function ConsignmentDetailsModal({ item, onClose }: { item: Consignment |
         <section aria-label="Thông tin hợp đồng" className="grid gap-3 text-sm sm:grid-cols-3"><div className="rounded-xl border border-border bg-paper p-4"><p className="flex items-center gap-1.5 text-xs text-muted"><CalendarDays size={14} /> Ngày ký</p><p className="mt-1 font-semibold text-ink">{date(item.signedAt)}</p></div><div className="rounded-xl border border-border bg-paper p-4"><p className="text-xs text-muted">Ngày hết hạn</p><p className="mt-1 font-semibold text-ink">{date(item.endsAt)}</p></div><div className="rounded-xl border border-border bg-paper p-4"><p className="text-xs text-muted">Xử lý khi hết hạn</p><p className="mt-1 font-semibold text-ink">{expiryHandling}</p></div></section>
         {item.expiryProcessingType && <section aria-label="Xử lý hàng hết hạn" className="rounded-xl border border-border bg-paper p-4 text-sm"><h3 className="font-bold text-brand-ink">Xử lý hàng hết hạn</h3><p className="mt-2">Phương án hiện tại: {item.expiryProcessingType === 'Return' ? 'Trả hàng' : item.expiryProcessingType === 'Donate' ? 'Quyên góp' : item.expiryProcessingType}</p><p className="mt-1">Trạng thái phiếu: {({ Pending: 'Chờ xử lý', OverdueDonated: 'Đã duyệt, chờ bàn giao quyên góp', Completed: 'Đã xử lý tất cả các món' } as Record<string, string>)[item.expiryProcessingStatus ?? ''] ?? 'Chưa có thông tin'}</p>{item.expiryProcessingType === 'Return' && <p className="mt-1">Hạn nhận hàng: {item.collectionDeadline ? date(item.collectionDeadline) : 'Chưa cấu hình'}</p>}<p className="mt-2 text-xs text-muted">Trạng thái của từng món được thể hiện trong danh sách sản phẩm bên dưới.</p></section>}
         <section aria-label="Tài chính hợp đồng" className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-brand-lavender/50 bg-brand-pink-surface p-4"><p className="text-xs font-semibold text-text-secondary">Tổng dự kiến nhận</p><p className="mt-1 text-xl font-bold text-brand-highlight">{money(item.estimatedPayout)}</p></div><div className="rounded-xl border border-state-success-border bg-state-success-soft p-4"><p className="text-xs font-semibold text-text-secondary">Đã quyết toán</p><p className="mt-1 text-xl font-bold text-state-success-strong">{money(item.settledAmount)}</p></div></section>
-        <CustomerPayouts contractId={item.contractId} />
+        <CustomerPayouts contractId={item.contractId} onConfirmed={onPayoutConfirmed} />
         <p className="text-xs leading-relaxed text-muted">Tiền dự kiến giả định tất cả sản phẩm bán đúng giá niêm yết; đây không phải khoản chắc chắn nhận và không thể dùng để tính số tiền còn phải trả.</p>
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-lavender/40 bg-paper p-4"><div><p className="flex items-center gap-2 text-sm font-bold text-ink"><FileText size={18} className="text-brand-highlight" /> Tệp hợp đồng</p><p className="mt-1 text-xs text-muted">{document ? document.uploadedAt === null ? 'Bản xem dựng từ thông tin hiện tại, có thể khác hợp đồng đã ký.' : document.fileName : 'Chưa có tệp hợp đồng.'}</p></div><Button variant="outline" size="sm" disabled={!document} onClick={() => setMode('document')}>Xem tệp</Button></div>
         <section aria-label="Sản phẩm trong hợp đồng"><div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><h3 className="flex items-center gap-2 text-base font-bold text-brand-ink"><Package size={18} className="text-brand-highlight" /> Sản phẩm <span className="text-brand-highlight">({item.products.length})</span></h3></div>{item.products.length > PRODUCTS_PER_PAGE && <div className="w-full sm:w-64"><Input aria-label="Tìm sản phẩm" placeholder="Tìm tên hoặc mã sản phẩm" value={productQuery} onChange={event => { setProductQuery(event.target.value); setProductPage(1); }} startAdornment={<Search size={15} />} /></div>}</div><p className="mb-2 text-right text-xs text-muted sm:hidden">Vuốt ngang để xem đầy đủ bảng</p><Table className="[&_th]:!px-3 [&_td]:!px-3" columns={columns} data={visibleProducts} rowKey="id" selectedRowKey={selectedProductId} onRowClick={product => setSelectedProductId(product.id)} emptyTitle={item.products.length ? 'Không tìm thấy sản phẩm' : 'Chưa có sản phẩm'} emptyMessage={item.products.length ? 'Thử tìm bằng tên hoặc mã khác.' : 'Hợp đồng này chưa có sản phẩm.'} />{productPages > 1 && <Pagination className="mt-4" page={productPage} totalPages={productPages} onPageChange={setProductPage} aria-label="Phân trang sản phẩm" />}</section>
@@ -143,7 +144,8 @@ export function ConsignmentDetailsModal({ item, onClose }: { item: Consignment |
   </div>;
 }
 
-function CustomerPayouts({ contractId }: { contractId: string }) {
+function CustomerPayouts({ contractId, onConfirmed }: { contractId: string; onConfirmed?: () => void }) {
+  const toast = useToast();
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -162,6 +164,10 @@ function CustomerPayouts({ contractId }: { contractId: string }) {
     try {
       const updated = await settlementsApi.confirmReceived(payout.id);
       setPayouts(current => current.map(row => row.id === updated.id ? updated : row));
+      toast.success('Đã xác nhận nhận tiền thành công!', {
+        description: `Đợt giải ngân ${updated.payoutNumber} đã hoàn tất.`,
+      });
+      onConfirmed?.();
     } catch { setError('Không thể xác nhận đã nhận tiền. Vui lòng thử lại.'); }
     finally { setBusyId(null); }
   };
