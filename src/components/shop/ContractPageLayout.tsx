@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { CustomerReturnButton } from './customers/CustomerReturnButton';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { FileText } from 'lucide-react';
 import ShopNavBar from '@/components/layout/shop/ShopNavBar';
@@ -48,6 +49,7 @@ export function ContractPageLayout({
     </div>
     <main className={`mx-auto w-full max-w-7xl min-w-0 flex-1 p-4 sm:p-6 text-text-primary print:m-0 print:p-0 print:w-full print:max-w-none ${wide ? '!max-w-none' : ''}`}>
       {title && <h1 className="sr-only">{title}</h1>}
+      <CustomerReturnButton />
       {backTo && (
         <div className="mb-4 print:hidden">
           <Link to={backTo} className="inline-flex items-center gap-1 text-sm font-semibold text-brand-highlight hover:underline">
