@@ -214,7 +214,7 @@ function BuyoutDetails({ item }: { item: Buyout }) {
       <div><dt className="text-muted">Ngày ghi nhận chi</dt><dd>{dateTime(item.paidAt)}</dd></div>
       {item.inspection.description && <div className="sm:col-span-2"><dt className="text-muted">Mô tả sản phẩm</dt><dd className="whitespace-pre-wrap">{item.inspection.description}</dd></div>}
       {item.rejectionReason && <div className="sm:col-span-2"><dt className="text-muted">Lý do từ chối</dt><dd className="whitespace-pre-wrap">{item.rejectionReason}</dd></div>}
-      {item.productBarcode && <div className="sm:col-span-2"><dt className="text-muted">Sản phẩm trong kho</dt><dd className="font-semibold">{item.productBarcode} · <Link to="/shop/inventory" className="text-brand-highlight underline">Mở quản lý kho</Link></dd></div>}
+      {item.productBarcode && <div className="min-w-0 sm:col-span-2"><dt className="text-muted">Sản phẩm trong kho</dt><dd className="mt-2 flex flex-wrap items-center gap-3"><span className="min-w-0 break-all font-semibold">{item.productBarcode}</span><Link to={`/shop/inventory?${new URLSearchParams({ q: item.productBarcode, ...(item.productId ? { productId: item.productId } : {}) })}`} className="inline-flex shrink-0 items-center justify-center rounded-xl border border-brand-highlight/30 px-4 py-2 text-sm font-semibold text-brand-highlight transition-colors hover:bg-brand-pink-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-highlight">Mở quản lý kho</Link></dd></div>}
     </dl>
     <p className="text-xs text-muted">Giá mua được lưu riêng làm giá vốn khi ghi nhận chi tiền; chênh lệch so với giá niêm yết chưa phải lợi nhuận thực tế.</p>
   </div>;

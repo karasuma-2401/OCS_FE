@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, CircleDot, CircleX } from 'lucide-react';
 import { earlyWithdrawalsApi, type EarlyWithdrawal, type WithdrawalItem } from '@/api/earlyWithdrawals';
 import { useAuth } from '@/context/AuthContext';
-import { AlertBanner, Badge, Button, ErrorState, Input, Modal, Select, SkeletonLoading, Table, type TableColumn } from '@/components/shared';
+import { AlertBanner, Badge, Button, Combobox, ErrorState, Input, Modal, SkeletonLoading, Table, type TableColumn } from '@/components/shared';
 import { WithdrawalStatusBadge } from './WithdrawalStatusBadge';
 import { withdrawalActions, withdrawalDate, withdrawalError, withdrawalMoney, withdrawalFeeState, withdrawalNextStep } from '@/utils/earlyWithdrawals';
 
@@ -128,7 +128,7 @@ export function WithdrawalDetailsModal({ item, customer, onClose, onUpdated, onR
       {mode && <form id={formId} onSubmit={submit} className="space-y-4 rounded-xl border border-brand-lavender/40 bg-surface-dashboard p-4">
         {mode === 'reject' && <Input label="Lý do từ chối" required maxLength={1000} value={note} onChange={e => setNote(e.target.value)} disabled={busy} helperText="Khách sẽ thấy đầy đủ lý do này khi theo dõi yêu cầu." />}
         {mode === 'handover' && <Input label="Bằng chứng / biên bản bàn giao" required maxLength={1000} value={note} onChange={e => setNote(e.target.value)} disabled={busy} placeholder="Ví dụ: Khách đã nhận đủ hàng, biên bản BG-001" />}
-        {mode === 'pay' && <><Select label="Phương thức thu phí" value={method} onChange={e => { setMethod(e.target.value as 'Cash' | 'VietQr'); setConfirmed(false); }} disabled={busy}><option value="VietQr">Chuyển khoản VietQR</option><option value="Cash">Tiền mặt</option></Select>
+        {mode === 'pay' && <><Combobox label="Phương thức thu phí" value={method} options={[{ value: 'VietQr', label: 'Chuyển khoản VietQR' }, { value: 'Cash', label: 'Tiền mặt' }]} onChange={value => { setMethod(value as 'Cash' | 'VietQr'); setConfirmed(false); }} disabled={busy} />
           {method === 'VietQr' ? <AlertBanner variant="info" message="Khách quét mã để thanh toán. Hệ thống tự ghi nhận khi nhận được xác nhận giao dịch." /> : <><AlertBanner variant="info" title={`Số tiền cần thu: ${withdrawalMoney(detail.totalPenaltyAmount)}`} message="Chỉ xác nhận sau khi thực tế đã nhận đủ tiền từ khách." /><Input label="Mã tham chiếu (nếu có)" maxLength={64} value={reference} onChange={e => setReference(e.target.value)} disabled={busy} /></>}</>}
         {!(mode === 'pay' && method === 'VietQr') && <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} disabled={busy} className="mt-1 size-4 shrink-0 accent-brand-highlight" required /><span>{mode === 'pay' ? `Tôi đã nhận đủ ${withdrawalMoney(detail.totalPenaltyAmount)}.` : mode === 'handover' ? `Tôi đã kiểm tra và giao đủ ${detail.items.length} món cho khách.` : mode === 'approve' ? 'Tôi đã kiểm tra hàng và đồng ý giữ các món này để trả khách.' : mode === 'reject' ? 'Tôi xác nhận từ chối yêu cầu và thông báo lý do trên cho khách.' : 'Tôi muốn hủy yêu cầu rút hàng đang chờ duyệt.'}</span></label>}
       </form>}
