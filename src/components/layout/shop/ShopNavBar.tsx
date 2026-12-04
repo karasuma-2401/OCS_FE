@@ -53,6 +53,7 @@ export interface ShopNavBarProps {
   showContractManagement?: boolean;
   contractsActive?: boolean;
   onContracts?: () => void;
+  className?: string;
 }
 
 const navigation: ShopNavItem[] = [
@@ -115,6 +116,7 @@ export default function ShopNavBar({
   showContractManagement = false,
   contractsActive = false,
   onContracts,
+  className = "",
 }: ShopNavBarProps) {
   const [selected, setSelected] = useState<ShopNavId>(initialActive);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -185,8 +187,8 @@ export default function ShopNavBar({
     <header
       className={`
       relative z-[100] w-full rounded-card border border-brand-pink-light bg-surface-default font-sans shadow-sm
-      transition-[width] duration-200 lg:sticky lg:top-3 lg:h-[calc(100vh-24px)] lg:shrink-0
-      ${collapsed ? "lg:w-16" : "lg:w-64"} [&_a:focus-visible]:outline-2
+      transition-[width] duration-200 lg:sticky lg:top-3 lg:h-[calc(100vh-24px)] lg:shrink-0 print:hidden
+      ${collapsed ? "lg:w-16" : "lg:w-64"} ${className} [&_a:focus-visible]:outline-2
       [&_a:focus-visible]:outline-offset-[-2px] [&_a:focus-visible]:outline-brand-pink-focus
       [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2
       [&_button:focus-visible]:outline-brand-pink-focus

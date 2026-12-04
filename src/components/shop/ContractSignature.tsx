@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { Eraser, Upload } from 'lucide-react';
 import type { ContractImage } from '@/api/contracts';
+import { AlertBanner, Badge, Button, InlineError } from '@/components/shared';
 
 interface Props {
   value: ContractImage | null;
@@ -44,8 +46,8 @@ export function ContractSignature({ value, onChange, disabled, onReadingChange, 
   const point = (event: PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     return {
-      x: (event.clientX - rect.left) * event.currentTarget.width / rect.width,
-      y: (event.clientY - rect.top) * event.currentTarget.height / rect.height,
+      x: ((event.clientX - rect.left) * event.currentTarget.width) / rect.width,
+      y: ((event.clientY - rect.top) * event.currentTarget.height) / rect.height,
     };
   };
 
@@ -64,7 +66,7 @@ export function ContractSignature({ value, onChange, disabled, onReadingChange, 
     if (!ctx) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     drawing.current = true;
-    ctx.strokeStyle = '#111827';
+    ctx.strokeStyle = '#18211D';
     ctx.lineWidth = 3;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -133,7 +135,7 @@ export function ContractSignature({ value, onChange, disabled, onReadingChange, 
 
   if (compact) {
     return (
-      <div className="w-full flex flex-col items-center">
+      <div className="flex w-full flex-col items-center">
         <canvas
           ref={canvas}
           width={600}
@@ -143,18 +145,21 @@ export function ContractSignature({ value, onChange, disabled, onReadingChange, 
           onPointerMove={move}
           onPointerUp={finish}
           onPointerCancel={finish}
-          className="h-20 w-full touch-none rounded-lg border border-gray-300 bg-white cursor-crosshair shadow-2xs"
+          className="h-20 w-full cursor-crosshair touch-none rounded-lg border border-border bg-surface-default shadow-2xs"
         />
-        <div className="mt-1 w-full flex items-center justify-between text-[11px] px-1">
+        <div className="mt-1 flex w-full items-center justify-between px-1 text-[11px]">
           <div className="flex items-center gap-2">
-            <label className="cursor-pointer font-medium text-brand-highlight hover:underline">
+            <label className="cursor-pointer font-medium text-brand-highlight hover:underline has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
               Tải ảnh
               <input
                 type="file"
                 accept="image/png,image/jpeg"
                 disabled={disabled}
                 className="hidden"
-                onChange={e => { upload(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }}
+                onChange={e => {
+                  upload(e.currentTarget.files?.[0]);
+                  e.currentTarget.value = '';
+                }}
               />
             </label>
             {value && (
@@ -162,29 +167,35 @@ export function ContractSignature({ value, onChange, disabled, onReadingChange, 
                 type="button"
                 disabled={disabled}
                 onClick={clear}
-                className="text-state-danger hover:underline font-medium"
+                className="font-medium text-state-danger hover:underline disabled:opacity-50"
               >
                 Xóa chữ ký
               </button>
             )}
           </div>
           {value ? (
-            <span className="text-emerald-600 font-semibold text-[10px]">✓ Đã có chữ ký</span>
+            <span className="text-[10px] font-semibold text-state-success-strong">✓ Đã có chữ ký</span>
           ) : (
-            <span className="text-gray-400 italic text-[10px]">Ký trực tiếp tại đây</span>
+            <span className="text-[10px] italic text-muted">Ký trực tiếp tại đây</span>
           )}
         </div>
-        {error && <p role="alert" className="text-[10px] text-state-danger mt-1">{error}</p>}
+        {error && <div className="w-full"><InlineError>{error}</InlineError></div>}
       </div>
     );
   }
 
   return (
-    <section>
-      <h2 className="text-lg font-bold">Chữ ký khách hàng</h2>
-      <p className="mt-1 text-sm text-gray-600">
-        Ký trực tiếp bằng chuột hoặc màn hình cảm ứng, hoặc tải lên ảnh chữ ký.
-      </p>
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-base font-bold text-brand-ink">Chữ ký khách hàng</h2>
+          <p className="mt-0.5 text-xs text-muted">
+            Ký trực tiếp bằng chuột hoặc màn hình cảm ứng, hoặc tải lên ảnh chữ ký.
+          </p>
+        </div>
+        {value && <Badge variant="success">Đã có chữ ký</Badge>}
+      </div>
+
       <canvas
         ref={canvas}
         width={800}
@@ -194,39 +205,55 @@ export function ContractSignature({ value, onChange, disabled, onReadingChange, 
         onPointerMove={move}
         onPointerUp={finish}
         onPointerCancel={finish}
-        className="mt-3 h-40 w-full touch-none rounded-xl border border-gray-300 bg-white"
+        className="h-40 w-full cursor-crosshair touch-none rounded-xl border border-border bg-surface-default"
       />
+
       {uploaded && value && (
         <img
           src={`data:${value.contentType};base64,${value.data}`}
           alt="Ảnh chữ ký đã chọn"
-          className="mt-3 max-h-28 max-w-full rounded border object-contain p-2"
+          className="max-h-28 max-w-full rounded-lg border border-border bg-surface-default object-contain p-2"
         />
       )}
-      <div className="mt-3 flex flex-wrap items-center gap-4">
-        <label className="text-sm font-semibold">
-          Chọn ảnh chữ ký
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-paper px-3 py-1.5 text-xs font-bold text-brand-ink transition hover:border-brand-pink hover:bg-brand-pink-surface focus-within:outline-2 focus-within:outline-brand-pink-focus has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-55">
+          <Upload size={14} aria-hidden="true" />
+          <span>Tải ảnh chữ ký</span>
           <input
             type="file"
             accept="image/png,image/jpeg"
             disabled={disabled}
-            className="ml-2 text-sm"
-            onChange={e => { upload(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }}
+            className="sr-only"
+            onChange={e => {
+              upload(e.currentTarget.files?.[0]);
+              e.currentTarget.value = '';
+            }}
           />
         </label>
-        <button
-          type="button"
+
+        <Button
+          variant="outline"
+          size="sm"
           disabled={disabled || !value}
           onClick={clear}
-          className="text-sm text-red-700 underline disabled:opacity-50"
+          startIcon={<Eraser size={14} aria-hidden="true" />}
         >
           Xóa chữ ký
-        </button>
-        {value && <span className="text-sm text-green-700">Đã có chữ ký</span>}
+        </Button>
       </div>
-      {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
-      <p className="mt-2 text-xs text-gray-500">
-        Ảnh tối đa 512 KB. Đây là chữ ký xác nhận của khách hàng trên hợp đồng tiếp nhận.
+
+      {error && (
+        <AlertBanner
+          variant="error"
+          compact
+          description={error}
+          onClose={() => setError('')}
+        />
+      )}
+
+      <p className="text-xs text-muted">
+        Ảnh PNG/JPEG tối đa 512 KB. Đây là chữ ký xác nhận của khách hàng trên hợp đồng tiếp nhận.
       </p>
     </section>
   );

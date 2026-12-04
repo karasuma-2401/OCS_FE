@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Check, ClipboardList, Plus, RefreshCw, Search, Send, ShieldCheck, X } from 'lucide-react';
+import { AlertTriangle, Check, ClipboardList, Clock3, FileText, Plus, RefreshCw, Search, Send, ShieldCheck, X } from 'lucide-react';
 import { incidentsApi, type IncidentProduct, type IncidentReport, type IncidentStatus, type IncidentType } from '@/api/incidents';
 import { parseProblemDetails } from '@/api/auth';
 import { useAuth } from '@/context/AuthContext';
 import { screenPaths } from '@/auth/permissions';
-import { AlertBanner, Badge, Button, Card, Combobox, EmptyState, ErrorState, Input, Modal, PageHeaderCard, Skeleton, SkeletonLoading, Table, TableDetailButton, type BadgeVariant } from '@/components/shared';
+import { AlertBanner, Badge, Button, Card, Combobox, EmptyState, ErrorState, Input, Modal, PageHeaderCard, SkeletonLoading, Table, TableDetailButton, type BadgeVariant } from '@/components/shared';
 import { DecimalMoneyInput, parseDecimalMoney, toDecimalMoneyInput } from '@/components/shop/ContractMoneyInput';
+import { ShopSummaryStrip, type ShopSummaryCard } from '@/components/shop/ShopSummaryStrip';
+import type { PagedResponse } from '@/api/products';
+import { Pagination } from '@/components/shared';
+import { getActionPresentation, getActorTypeLabel, parseAuditChanges } from '@/components/shop/audit-logs/auditLogLabels';
 
 const money = (value: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(value) + ' ₫';
 const dateTime = (value: string | null) => value ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(value)) : '—';
@@ -14,31 +18,34 @@ const statusText: Record<IncidentStatus, string> = {
   Pending: 'Chờ quản lý duyệt',
   NeedsRecheck: 'Chờ nhân viên bổ sung',
   Approved: 'Đã duyệt · chờ lập chi',
-  Compensated: 'Đã bồi thường',
+  Compensated: 'Đã duyệt chi',
 };
 const statusVariant: Record<IncidentStatus, BadgeVariant> = {
-  Pending: 'warning', NeedsRecheck: 'warning', Approved: 'info', Compensated: 'success',
+  Pending: 'warning', NeedsRecheck: 'warning', Approved: 'info', Compensated: 'info',
 };
 const resolveIncidentBadge = (item: IncidentReport): { label: string; variant: BadgeVariant } => {
-  if (item.status === 'Compensated' || (item.status === 'Approved' && (item.payoutStatus === 'Approved' || item.payoutStatus === 'Transferred' || item.payoutStatus === 'Completed'))) {
-    return { label: statusText.Compensated, variant: 'success' };
-  }
-  if (item.status === 'Approved' && item.payoutStatus === 'Pending') {
-    return { label: 'Đã duyệt · chờ duyệt chi', variant: 'info' };
+  if (item.status === 'Approved' || item.status === 'Compensated') {
+    if (item.payoutStatus === 'Completed') return { label: 'Đã bồi thường', variant: 'success' };
+    if (item.payoutStatus === 'Transferred') return { label: 'Đã chuyển · chờ xác nhận', variant: 'payment' };
+    if (item.payoutStatus === 'Approved') return { label: 'Đã duyệt chi · chờ chuyển khoản', variant: 'info' };
+    if (item.payoutStatus === 'Pending') return { label: 'Đã duyệt · chờ duyệt chi', variant: 'info' };
+    if (item.payoutStatus === 'Rejected') return { label: 'Lệnh chi bị từ chối', variant: 'danger' };
   }
   return { label: statusText[item.status], variant: statusVariant[item.status] };
 };
 const payoutStateText: Record<NonNullable<IncidentReport['payoutStatus']>, string> = {
   Pending: 'Chờ duyệt chi',
-  Approved: 'Đã duyệt chi',
-  Transferred: 'Đã chuyển · chờ XN',
-  Completed: 'Đã giải ngân',
+  Approved: 'Đã duyệt · chờ chuyển khoản',
+  Transferred: 'Đã chuyển · chờ xác nhận',
+  Completed: 'Đã hoàn tất',
   Rejected: 'Đã từ chối',
 };
-const payoutStateVariant: Record<NonNullable<IncidentReport['payoutStatus']>, BadgeVariant> = {
-  Pending: 'warning', Approved: 'info', Transferred: 'payment', Completed: 'success', Rejected: 'danger',
-};
 const typeText: Record<IncidentType, string> = { Damaged: 'Hư hỏng', Lost: 'Thất lạc', TagSwapped: 'Nhầm tem' };
+type IncidentFilter = 'all' | IncidentStatus;
+type IncidentCounts = Record<IncidentFilter, number>;
+const incidentFilters: IncidentFilter[] = ['all', 'Pending', 'NeedsRecheck', 'Approved', 'Compensated'];
+const incidentPageSize = 20;
+const hiddenHistoryFields = new Set(['ProductId', 'CreatedByEmployeeId', 'ApprovedByEmployeeId', 'EvidenceUrls']);
 const productStatusText: Record<string, string> = {
   PendingProcessing: 'Chờ xử lý',
   OnSale: 'Đang bán',
@@ -61,25 +68,28 @@ const errorText = (error: unknown) => {
 
 function EvidenceImage({ url }: { url: string }) {
   const [src, setSrc] = useState('');
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let current = '';
     let active = true;
+    setSrc('');
+    setFailed(false);
     void incidentsApi.readEvidence(url).then(blob => {
       current = URL.createObjectURL(blob);
       if (active) setSrc(current);
-    }).catch(() => setSrc(''));
+    }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; if (current) URL.revokeObjectURL(current); };
   }, [url]);
   return src
     ? <a href={src} target="_blank" rel="noreferrer"><img src={src} alt="Ảnh chứng cứ sự cố" className="h-24 w-24 rounded-card border border-border object-cover" /></a>
-    : <span className="grid h-24 w-24 place-items-center rounded-card bg-surface-subtle text-xs text-muted">Đang tải ảnh…</span>;
+    : <span className="grid h-24 w-24 place-items-center rounded-card bg-surface-dashboard px-2 text-center text-xs text-muted">{failed ? 'Không tải được ảnh chứng cứ' : 'Đang tải ảnh…'}</span>;
 }
 
 function EvidenceStrip({ urls, onRemove }: { urls: string[]; onRemove?: (index: number) => void }) {
   return <div className="flex flex-wrap gap-3">{urls.map((url, index) =>
     <div className="relative" key={url + index}>
       <EvidenceImage url={url} />
-      {onRemove && <button type="button" onClick={() => onRemove(index)} className="absolute -right-2 -top-2 rounded-full border border-border bg-paper p-1 text-state-danger shadow-sm" aria-label="Bỏ ảnh"><X size={14} /></button>}
+      {onRemove && <button type="button" onClick={() => onRemove(index)} className="absolute -right-2 -top-2 rounded-full border border-border bg-white p-1 text-state-danger shadow-sm" aria-label="Bỏ ảnh"><X size={14} /></button>}
     </div>
   )}</div>;
 }
@@ -95,7 +105,9 @@ export function IncidentManagement() {
   const canCreate = hasPermission('incidents.create');
   const canReview = hasPermission('incidents.review');
   const canViewSettlement = hasPermission('settlements.read');
-  const [items, setItems] = useState<IncidentReport[]>([]);
+  const [data, setData] = useState<PagedResponse<IncidentReport> | null>(null);
+  const [counts, setCounts] = useState<IncidentCounts | null>(null);
+  const [countsLoading, setCountsLoading] = useState(true);
   const [selected, setSelected] = useState<IncidentReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -104,8 +116,12 @@ export function IncidentManagement() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
-  const [status, setStatus] = useState('all');
+  const [status, setStatus] = useState<IncidentFilter>('all');
+  const [page, setPage] = useState(1);
+  const listRequest = useRef(0);
+  const countsRequest = useRef(0);
   const [barcode, setBarcode] = useState(linkedBarcode);
   const [product, setProduct] = useState<IncidentProduct | null>(null);
   const [type, setType] = useState<IncidentType>('Damaged');
@@ -116,13 +132,44 @@ export function IncidentManagement() {
   const [recheckReason, setRecheckReason] = useState('');
   const [resubmissionDescription, setResubmissionDescription] = useState('');
 
+  useEffect(() => {
+    if (search.trim() === query) return;
+    const timer = window.setTimeout(() => { setPage(1); setQuery(search.trim()); }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search, query]);
+
   const load = useCallback(async () => {
+    const request = ++listRequest.current;
     setLoading(true); setError('');
-    try { setItems((await incidentsApi.list({ page: 1, pageSize: 100, q: query || undefined, status: status === 'all' ? undefined : status })).items); }
-    catch (cause) { setError(errorText(cause)); }
-    finally { setLoading(false); }
-  }, [query, status]);
+    try {
+      const result = await incidentsApi.list({ page, pageSize: incidentPageSize, q: query || undefined, status: status === 'all' ? undefined : status });
+      if (request === listRequest.current) setData(result);
+    } catch (cause) { if (request === listRequest.current) setError(errorText(cause)); }
+    finally { if (request === listRequest.current) setLoading(false); }
+  }, [page, query, status]);
+  const loadCounts = useCallback(async () => {
+    const request = ++countsRequest.current;
+    setCountsLoading(true);
+    try {
+      const totals = await Promise.all(incidentFilters.map(async filter => {
+        const result = await incidentsApi.list({ page: 1, pageSize: 1, status: filter === 'all' ? undefined : filter });
+        return [filter, result.totalCount] as const;
+      }));
+      if (request === countsRequest.current) setCounts(Object.fromEntries(totals) as IncidentCounts);
+    } catch { /* The main list shows the actionable error; keep the last known counters. */ }
+    finally { if (request === countsRequest.current) setCountsLoading(false); }
+  }, []);
   useEffect(() => { if (!isCreatePage) void load(); }, [isCreatePage, load]);
+  useEffect(() => { if (!isCreatePage) void loadCounts(); }, [isCreatePage, loadCounts]);
+
+  const summaryCards: ShopSummaryCard<IncidentFilter>[] = [
+    { id: 'all', label: 'Tổng biên bản', value: counts?.all, hint: 'Tất cả sự cố', icon: FileText, tone: 'bg-brand-pink-light text-brand-highlight' },
+    { id: 'Pending', label: 'Chờ quản lý duyệt', value: counts?.Pending, hint: 'Cần xem chứng cứ', icon: Clock3, tone: 'bg-state-warning-soft text-state-warning' },
+    { id: 'NeedsRecheck', label: 'Chờ bổ sung', value: counts?.NeedsRecheck, hint: 'Nhân viên cần cập nhật', icon: RefreshCw, tone: 'bg-state-info-soft text-state-info' },
+    { id: 'Approved', label: 'Đã duyệt bồi thường', value: counts?.Approved, hint: 'Chờ xử lý lệnh chi', icon: ShieldCheck, tone: 'bg-state-success-soft text-state-success' },
+    { id: 'Compensated', label: 'Đã duyệt chi', value: counts?.Compensated, hint: 'Theo dõi tại Quyết toán', icon: Check, tone: 'bg-brand-lavender/40 text-brand-ink' },
+  ];
+  const selectStatus = (next: IncidentFilter) => { setStatus(next); setPage(1); };
 
   useEffect(() => {
     if (!selectedId) { setSelected(null); return; }
@@ -181,7 +228,7 @@ export function IncidentManagement() {
   };
   const refreshSelected = async (id: string, message: string) => {
     const latest = await incidentsApi.detail(id);
-    setSelected(latest); setNotice(message); await load();
+    setSelected(latest); setNotice(message); await Promise.all([load(), loadCounts()]);
   };
   const lookup = async (event: FormEvent) => {
     event.preventDefault(); setBusy(true); setError(''); setProduct(null);
@@ -262,15 +309,12 @@ export function IncidentManagement() {
       description={isCreatePage ? 'Tra cứu sản phẩm ký gửi đang bán và ghi nhận sự cố.' : 'Tra cứu biên bản, xem chứng cứ và xử lý bồi thường.'}
       actions={isCreatePage
         ? <Button variant="outline" onClick={() => navigate(screenPaths.incidents)} startIcon={<ClipboardList size={16} />}>Danh sách biên bản</Button>
-        : <div className="flex flex-wrap gap-2">
-          {canCreate && <Button onClick={() => navigate(`${screenPaths.incidents}/new`)} startIcon={<Plus size={16} />}>Tạo biên bản</Button>}
-          <Button variant="outline" onClick={() => void load()} startIcon={<RefreshCw size={16} />}>Làm mới</Button>
-        </div>}
+        : canCreate ? <Button onClick={() => navigate(`${screenPaths.incidents}/new`)} startIcon={<Plus size={16} />}>Tạo biên bản</Button> : undefined}
     />
     {notice && !selectedId && <AlertBanner variant="success" message={notice} onClose={() => setNotice('')} />}
     {error && !selectedId && <AlertBanner variant="error" message={error} />}
     {isCreatePage ? (
-      <Card title="Lập biên bản sự cố" description="Tra cứu sản phẩm ký gửi đang bán trước khi ghi nhận sự cố.">
+      <Card className="!bg-white" title="Tra cứu sản phẩm" description="Tra cứu sản phẩm ký gửi đang bán trước khi ghi nhận sự cố.">
           <form onSubmit={lookup} className="flex flex-wrap items-end gap-2">
             <div className="min-w-48 flex-1"><Input label="Barcode sản phẩm" value={barcode} onChange={event => setBarcode(event.target.value)} placeholder="Quét hoặc nhập barcode" /></div>
             <Button type="submit" disabled={busy || !barcode.trim()} startIcon={<Search size={16} />}>Tra cứu</Button>
@@ -302,60 +346,38 @@ export function IncidentManagement() {
       </Card>
     ) : (
       <>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-busy={loading}>
-          <Card className="!bg-white !p-4">
-            {loading ? <><Skeleton className="h-4 w-24" /><Skeleton className="mt-2 h-6 w-16" /></> : <>
-              <p className="text-xs font-semibold text-text-secondary">Tổng biên bản hiển thị</p>
-              <p className="mt-1 text-xl font-bold tabular-nums text-brand-ink">{items.length}</p>
-            </>}
-          </Card>
-          <Card className="!bg-white !p-4 cursor-pointer transition hover:border-brand-highlight" onClick={() => setStatus('Pending')}>
-            {loading ? <><Skeleton className="h-4 w-24" /><Skeleton className="mt-2 h-6 w-16" /></> : <>
-              <p className="text-xs font-semibold text-text-secondary">Chờ quản lý duyệt</p>
-              <p className="mt-1 text-xl font-bold tabular-nums text-state-warning-strong">{items.filter(x => x.status === 'Pending').length}</p>
-            </>}
-          </Card>
-          <Card className="!bg-white !p-4 cursor-pointer transition hover:border-brand-highlight" onClick={() => setStatus('NeedsRecheck')}>
-            {loading ? <><Skeleton className="h-4 w-24" /><Skeleton className="mt-2 h-6 w-16" /></> : <>
-              <p className="text-xs font-semibold text-text-secondary">Chờ nhân viên bổ sung</p>
-              <p className="mt-1 text-xl font-bold tabular-nums text-ink">{items.filter(x => x.status === 'NeedsRecheck').length}</p>
-            </>}
-          </Card>
-          <Card
-            className="!bg-white !p-4 cursor-pointer transition hover:border-brand-highlight"
-            onClick={() => setStatus(items.some(x => x.status === 'Compensated') && !items.some(x => x.status === 'Approved') ? 'Compensated' : 'Approved')}
-          >
-            {loading ? <><Skeleton className="h-4 w-24" /><Skeleton className="mt-2 h-6 w-16" /></> : <>
-              <p className="text-xs font-semibold text-text-secondary">Đã duyệt / Bồi thường</p>
-              <p className="mt-1 text-xl font-bold tabular-nums text-brand-highlight">{money(items.reduce((sum, x) => sum + (x.compensationAmount || 0), 0))}</p>
-              <p className="text-xs text-muted">
-                {items.filter(x => x.status === 'Compensated').length} đã bồi thường · {items.filter(x => x.status === 'Approved').length} chờ duyệt chi
-              </p>
-            </>}
-          </Card>
-        </div>
+        <ShopSummaryStrip cards={summaryCards} loading={countsLoading} activeQuickFilter={status} onSelectQuickFilter={selectStatus} ariaLabel="Thống kê nhanh sự cố" loadingLabel="Đang tải thống kê sự cố…" />
 
-        <Card title="Danh sách biên bản" description="Chọn một biên bản để xem chứng cứ, duyệt bồi thường và theo dõi lệnh chi.">
-          <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_190px]">
-            <Input id="incident-search" aria-label="Tìm biên bản sự cố" value={query} onChange={event => setQuery(event.target.value)} startAdornment={<Search size={17} />} placeholder="Barcode, sản phẩm, hợp đồng, khách hàng" />
+        <Card className="min-w-0 !bg-white !p-0">
+          <div className="border-b border-border px-4 py-5 sm:px-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-brand-ink">Danh sách biên bản</h2>
+                {data && <p className="mt-0.5 text-xs text-text-secondary">Hiển thị <span className="font-semibold tabular-nums text-brand-ink">{data.items.length}</span> / <span className="font-semibold tabular-nums text-brand-ink">{data.totalCount.toLocaleString('vi-VN')}</span> biên bản{query || status !== 'all' ? ' phù hợp bộ lọc' : ''}</p>}
+              </div>
+              <Button variant="outline" size="sm" disabled={loading} onClick={() => { void load(); void loadCounts(); }} startIcon={<RefreshCw size={14} className={loading ? 'animate-spin motion-reduce:animate-none' : ''} />}>Làm mới</Button>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
+              <Input id="incident-search" aria-label="Tìm biên bản sự cố" value={search} onChange={event => setSearch(event.target.value)} startAdornment={<Search size={17} />} endAdornment={search ? <button type="button" aria-label="Xóa từ khóa tìm kiếm" onClick={() => { setSearch(''); setQuery(''); setPage(1); }} className="rounded-md p-1 text-muted hover:bg-surface-dashboard hover:text-brand-ink"><X size={15} /></button> : undefined} placeholder="Barcode, sản phẩm, hợp đồng, khách hàng…" />
             <Combobox
               ariaLabel="Trạng thái biên bản"
               value={status}
-              onChange={setStatus}
+              onChange={value => selectStatus(value as IncidentFilter)}
               options={[
                 { value: 'all', label: 'Tất cả trạng thái' },
                 { value: 'Pending', label: 'Chờ duyệt' },
                 { value: 'NeedsRecheck', label: 'Chờ bổ sung' },
-                { value: 'Approved', label: 'Đã duyệt · chờ chi' },
-                { value: 'Compensated', label: 'Đã bồi thường' },
+                { value: 'Approved', label: 'Đã duyệt bồi thường' },
+                { value: 'Compensated', label: 'Đã duyệt chi' },
               ]}
             />
           </div>
-          {loading ? <SkeletonLoading variant="table" columns={7} count={4} label="Đang tải biên bản..." /> : (
+        </div>
+          {loading && !data ? <SkeletonLoading variant="table" columns={7} count={4} label="Đang tải biên bản..." /> : (
             <Table
-              className="!bg-white"
+              className="!rounded-t-none !rounded-b-2xl !border-0 !bg-white"
               rowKey="id"
-              data={items}
+              data={data?.items ?? []}
               selectedRowKey={selectedId}
               onRowClick={item => openDetail(item.id)}
               emptyTitle="Chưa có biên bản phù hợp"
@@ -365,79 +387,33 @@ export function IncidentManagement() {
                   key: 'product',
                   header: 'Sản phẩm',
                   render: item => (
-                    <div>
+                    <div className="min-w-56">
                       <p className="font-bold text-brand-ink">{item.productName}</p>
                       <p className="mt-0.5 text-xs text-muted">{item.productBarcode} · {typeText[item.type]}</p>
-                    </div>
-                  ),
-                },
-                {
-                  key: 'contract',
-                  header: 'Hợp đồng & Khách hàng',
-                  render: item => (
-                    <div>
-                      <p className="font-semibold text-ink">{item.contractNumber ?? '—'}</p>
-                      <p className="text-xs text-muted">{item.customerName ?? 'Khách ký gửi'}</p>
+                      <p className="mt-1 text-xs text-text-secondary">{item.contractNumber ?? 'Chưa có số hợp đồng'} · {item.customerName ?? 'Khách ký gửi'}</p>
+                      <p className="mt-1 text-xs text-muted">{dateTime(item.approvedAt || item.createdAt)}</p>
                     </div>
                   ),
                 },
                 {
                   key: 'compensation',
-                  header: 'Bồi thường / Giá TT',
+                  header: 'Bồi thường',
                   headerClassName: 'text-right',
                   cellClassName: 'text-right whitespace-nowrap',
                   render: item => (
                     <div>
                       <strong className="tabular-nums text-brand-ink">{item.compensationAmount > 0 ? money(item.compensationAmount) : 'Chưa duyệt'}</strong>
-                      <p className="text-xs text-muted">TT: {money(item.agreedPrice)}</p>
+                      <p className="text-xs text-muted">Giá thỏa thuận: {money(item.agreedPrice)}</p>
                     </div>
                   ),
                 },
                 {
                   key: 'status',
-                  header: 'Trạng thái sự cố',
+                  header: 'Trạng thái',
                   render: item => {
                     const badge = resolveIncidentBadge(item);
-                    return <Badge variant={badge.variant}>{badge.label}</Badge>;
+                    return <div className="space-y-1.5"><Badge variant={badge.variant}>{badge.label}</Badge>{item.payoutNumber && (canViewSettlement && item.payoutId ? <button type="button" onClick={event => { event.stopPropagation(); navigate(`${screenPaths.settlement}?payout=${encodeURIComponent(item.payoutId!)}`); }} className="block max-w-44 truncate text-left text-xs font-semibold text-brand-ink hover:underline" title={`Xem lệnh chi ${item.payoutNumber}`}>{item.payoutNumber}</button> : <p className="max-w-44 truncate text-xs text-muted" title={item.payoutNumber}>{item.payoutNumber}</p>)}</div>;
                   },
-                },
-                {
-                  key: 'payout',
-                  header: 'Lệnh chi',
-                  render: item => item.payoutNumber && item.payoutStatus
-                    ? (
-                      canViewSettlement && item.payoutId
-                        ? (
-                          <button
-                            type="button"
-                            onClick={event => {
-                              event.stopPropagation();
-                              navigate(`${screenPaths.settlement}?payout=${encodeURIComponent(item.payoutId!)}`);
-                            }}
-                            className="text-left group"
-                          >
-                            <Badge variant={payoutStateVariant[item.payoutStatus]}>{payoutStateText[item.payoutStatus]}</Badge>
-                            <p className="mt-1 text-xs font-semibold text-brand-ink group-hover:underline">{item.payoutNumber}</p>
-                          </button>
-                        )
-                        : (
-                          <div>
-                            <Badge variant={payoutStateVariant[item.payoutStatus]}>{payoutStateText[item.payoutStatus]}</Badge>
-                            <p className="mt-1 text-xs text-muted">{item.payoutNumber}</p>
-                          </div>
-                        )
-                    )
-                    : <span className="text-xs text-muted">—</span>,
-                },
-                {
-                  key: 'reviewed',
-                  header: 'Duyệt / Thời gian',
-                  render: item => (
-                    <div className="text-xs">
-                      <p className="font-semibold text-ink">{item.approvedByName || '—'}</p>
-                      <p className="text-muted">{dateTime(item.approvedAt || item.createdAt)}</p>
-                    </div>
-                  ),
                 },
                 {
                   key: 'action',
@@ -447,15 +423,19 @@ export function IncidentManagement() {
               ]}
             />
           )}
+          {data && data.totalPages > 1 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-4 sm:px-6">
+            <p className="text-xs text-text-secondary">Trang {page} / {data.totalPages} · {data.totalCount.toLocaleString('vi-VN')} biên bản</p>
+            <Pagination page={page} totalPages={data.totalPages} onPageChange={setPage} loading={loading} />
+          </div>}
         </Card>
         <Modal
           open={Boolean(selectedId)}
           title="Chi tiết biên bản"
-          description={selected?.id === selectedId ? `${selected.productBarcode} · ${statusText[selected.status]}` : 'Chứng cứ và lịch sử xử lý'}
+          description={selected?.id === selectedId ? `${selected.productBarcode} · ${resolveIncidentBadge(selected).label}` : 'Chứng cứ và lịch sử xử lý'}
           onClose={closeDetail}
           disabled={busy}
           error={error || undefined}
-          className="!w-[calc(100vw-2rem)] !max-w-3xl !rounded-card [&>header]:!rounded-t-card"
+          className="!w-[calc(100vw-2rem)] !max-w-3xl !overflow-hidden !rounded-card [&>header]:!rounded-t-card"
           contentClassName="!bg-white"
         >
           {notice && <AlertBanner variant="success" message={notice} onClose={() => setNotice('')} className="mb-4" />}
@@ -486,7 +466,7 @@ function IncidentDetail(props: {
       <div><h3 className="text-lg font-bold text-brand-ink">{report.productName}</h3><p className="text-xs text-muted">{report.productBarcode} · Hợp đồng {report.contractNumber ?? '—'} · {report.customerName ?? 'Khách ký gửi'} · {typeText[report.type]}</p></div>
       <Badge variant={badge.variant}>{badge.label}</Badge>
     </div>
-    <div className="space-y-1 rounded-card border border-border bg-surface-subtle p-4 text-sm text-ink">
+    <div className="space-y-1 rounded-card border border-border bg-surface-dashboard p-4 text-sm text-ink">
       <p><strong>Biên bản:</strong> {report.description}</p>
       <p><strong>Giá thỏa thuận:</strong> {money(report.agreedPrice)}</p>
       {report.compensationAmount > 0 && <p><strong>Mức bồi thường:</strong> {money(report.compensationAmount)}</p>}
@@ -546,11 +526,18 @@ function IncidentDetail(props: {
     </div>}
     {report.history && <div className="border-t border-border pt-4">
       <h4 className="mb-2 text-sm font-bold text-ink">Lịch sử thao tác</h4>
-      <ol className="space-y-2">{report.history.map(event => <li key={event.id} className="rounded-card border border-border bg-surface-subtle p-3 text-xs">
-        <p className="font-semibold text-ink">{event.action} · {dateTime(event.occurredAt)}</p>
-        <p className="text-muted">{event.reason || event.actorAccountId || event.actorType}</p>
-        <pre className="mt-1 overflow-x-auto whitespace-pre-wrap text-[10px] text-text-secondary">{event.changes}</pre>
-      </li>)}</ol>
+      <ol className="space-y-2">{report.history.map(event => {
+        const changes = parseAuditChanges(event.changes).filter(change => !hiddenHistoryFields.has(change.field));
+        return <li key={event.id} className="rounded-card border border-border bg-surface-dashboard p-3 text-xs">
+        <p className="font-semibold text-ink">{getActionPresentation(event.action, 'IncidentReport').label} · {dateTime(event.occurredAt)}</p>
+        <p className="mt-0.5 text-muted">{event.reason || getActorTypeLabel(event.actorType)}</p>
+        {changes.length > 0 && <details className="mt-2">
+          <summary className="cursor-pointer font-semibold text-brand-ink">Xem chi tiết thay đổi</summary>
+          <dl className="mt-2 space-y-1 border-t border-border pt-2">
+            {changes.map(change => <div key={change.field} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-2"><dt className="text-muted">{change.label}</dt><dd className="break-words text-ink">{change.field === 'Type' ? typeText[change.newValue.text as IncidentType] ?? change.newValue.text : change.newValue.text}</dd></div>)}
+          </dl>
+        </details>}
+      </li>})}</ol>
     </div>}
   </div>;
 }
