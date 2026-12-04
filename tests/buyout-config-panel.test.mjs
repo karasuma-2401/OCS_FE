@@ -38,6 +38,7 @@ function setup({ systemChanged = true, approvalChanged = true, canApprove = true
     if (name === '@/api/auth') return { parseProblemDetails: error => ({ status: error.response?.status ?? 0 }) };
     if (name === '@/api/auditLogs') return {};
     if (name === './FunctionPermissions') return {};
+    if (name === './audit-logs/AuditLogsPanel') return { AuditLogsPanel: () => null };
     if (name === './buyout/BuyoutApprovalConfigPanel') return { BuyoutApprovalConfigPanel: props => { panel = props; return null; } };
     if (name === 'lucide-react') return new Proxy({}, { get: () => () => null });
     if (name === '@/components/shared') return new Proxy({}, { get: (_, key) => {

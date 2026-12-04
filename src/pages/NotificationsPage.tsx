@@ -7,7 +7,6 @@ import {
   CheckCheck,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Columns2,
   Copy,
   List,
@@ -39,8 +38,8 @@ import {
 } from '@/components/notifications/NotificationSummaryStrip';
 import {
   extractNotificationHighlights,
-  extractNotificationMetadata,
   formatHighlightChip,
+  formatNotificationCompactSummary,
   formatNotificationFullDateTime,
   formatNotificationRelativeTime,
   getNotificationActionLabel,
@@ -49,6 +48,7 @@ import {
   isNotificationToday,
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_FILTER_TABS,
+  parseNotificationDetails,
   resolveNotificationCategory,
   resolveNotificationTargetLink,
 } from '@/components/notifications/notificationMeta';
@@ -450,9 +450,9 @@ export const NotificationsPage: React.FC = () => {
   const inspectorTargetLink = selectedNotification
     ? resolveNotificationTargetLink(selectedNotification, isStaffOrAdmin)
     : '';
-  const inspectorExtracted = selectedNotification
-    ? extractNotificationMetadata(`${selectedNotification.title} ${selectedNotification.content}`)
-    : { codes: [], amounts: [] };
+  const inspectorDetails = selectedNotification
+    ? parseNotificationDetails(selectedNotification.title, selectedNotification.content)
+    : null;
 
   const headerControls = (
     <div className="flex flex-wrap items-center gap-2">
@@ -724,23 +724,25 @@ export const NotificationsPage: React.FC = () => {
         />
       )}
 
-      {/* Smart Split-Pane Inbox: Left Vertical Timeline Feed + Right Quick Preview Panel */}
+      {/* Smart Split-Pane Inbox: Flat Divided List + Right Quick Preview Panel */}
       <DetailSplitLayout open={splitOpen}>
-        <Card className="overflow-hidden p-0">
+        <Card className="overflow-hidden !bg-white !p-0">
           <div className="h-0.5 w-full overflow-hidden bg-transparent" aria-hidden="true">
             {loading && notifications.length > 0 && (
               <div className="animate-inv-progress-indeterminate h-full w-1/3 bg-brand-highlight" />
             )}
           </div>
 
-          <div className="p-4 sm:p-5">
-            {loading && notifications.length === 0 ? (
+          {loading && notifications.length === 0 ? (
+            <div className="p-4 sm:p-5">
               <SkeletonLoading
                 variant="list"
                 count={5}
                 label="Đang tải danh sách thông báo..."
               />
-            ) : groupedNotifications.length === 0 ? (
+            </div>
+          ) : groupedNotifications.length === 0 ? (
+            <div className="p-4 sm:p-5">
               <EmptyState
                 title={emptyStateCopy.title}
                 description={emptyStateCopy.description}
@@ -752,226 +754,212 @@ export const NotificationsPage: React.FC = () => {
                   ) : undefined
                 }
               />
-            ) : (
-              <div className="space-y-6">
-                {groupedNotifications.map((group) => (
-                  <section key={group.key} aria-label={group.label}>
-                    <div className="mb-3 flex items-center gap-3 px-1">
-                      <h2 className="text-xs font-extrabold uppercase tracking-widest text-muted">
-                        {group.label}
-                      </h2>
-                      <span className="h-px flex-1 bg-border/70" aria-hidden="true" />
-                      <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-bold text-muted">
-                        {group.items.length} tin
-                      </span>
-                    </div>
+            </div>
+          ) : (
+            <div>
+              {groupedNotifications.map((group, groupIndex) => (
+                <section
+                  key={group.key}
+                  aria-label={group.label}
+                  className={groupIndex > 0 ? 'border-t border-border' : undefined}
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-surface-dashboard/60 px-4 py-2">
+                    <h2 className="text-xs font-semibold text-text-secondary">
+                      {group.label}
+                    </h2>
+                    <span className="text-[11px] font-medium tabular-nums text-muted">
+                      {group.items.length} tin
+                    </span>
+                  </div>
 
-                    {/* Vertical Timeline Feed */}
-                    <div className="relative space-y-2 border-l border-border/80 pl-4 ml-3 sm:ml-4 sm:pl-5">
-                      {group.items.map((item) => {
-                        const meta = getNotificationCategoryMeta(item);
-                        const highlights = extractNotificationHighlights(
-                          `${item.title} ${item.content}`,
-                        );
-                        const isSelected = viewMode === 'split' && selectedNotification?.id === item.id;
-                        const isFading = Boolean(fadingReadIds[item.id]);
+                  {/* Flat Inbox Rows — single left icon anchor, hairline dividers */}
+                  <div className="divide-y divide-border/70">
+                    {group.items.map((item) => {
+                      const meta = getNotificationCategoryMeta(item);
+                      const highlights = extractNotificationHighlights(
+                        `${item.title} ${item.content}`,
+                      );
+                      const isSelected = viewMode === 'split' && selectedNotification?.id === item.id;
+                      const isFading = Boolean(fadingReadIds[item.id]);
 
-                        return (
-                          <article
-                            key={item.id}
-                            onClick={() => handleSelectItem(item)}
-                            onDoubleClick={() => handleOpenItemTarget(item)}
-                            title={
-                              viewMode === 'split'
-                                ? 'Nhấp để xem nhanh · Nhấp đúp để mở trang xử lý'
-                                : 'Nhấp để mở trang xử lý'
-                            }
-                            className={`group relative flex cursor-pointer flex-col gap-3 rounded-xl border p-3.5 transition-all duration-200 sm:flex-row sm:items-stretch sm:justify-between ${
-                              isFading ? 'opacity-40 scale-[0.99]' : ''
-                            } ${
-                              isSelected
-                                ? 'border-brand-highlight bg-brand-pink-surface shadow-[inset_3px_0_0_0_var(--color-brand-highlight)]'
-                                : !item.isRead
-                                  ? 'border-brand-pink-light bg-brand-pink-surface/60 shadow-[inset_3px_0_0_0_var(--color-brand-highlight)] hover:bg-brand-pink-light/45'
-                                  : 'border-border/70 bg-paper hover:border-border hover:bg-surface/50'
-                            }`}
-                          >
-                            {/* Timeline dot on the vertical axis */}
-                            <span
-                              aria-hidden="true"
-                              className={`absolute -left-[21px] top-5 h-2.5 w-2.5 rounded-full border-2 border-paper sm:-left-[25px] ${
-                                !item.isRead || isSelected
-                                  ? 'bg-brand-highlight'
-                                  : 'bg-border'
-                              }`}
-                            />
-
-                            <div className="flex min-w-0 flex-1 items-start gap-3">
-                              <div
-                                title={meta.label}
-                                className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${meta.iconBgClass}`}
-                              >
-                                {meta.renderIcon(17)}
-                              </div>
-
-                              <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center justify-between gap-2 sm:block">
-                                  <h3 className="min-w-0">
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleSelectItem(item);
-                                      }}
-                                      className={`text-left break-words text-sm leading-snug transition-colors group-hover:text-brand-highlight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-highlight ${
-                                        item.isRead
-                                          ? 'font-semibold text-ink'
-                                          : 'font-bold text-brand-ink'
-                                      }`}
-                                    >
-                                      {item.title}
-                                    </button>
-                                  </h3>
-
-                                  <div className="flex shrink-0 items-center gap-2 text-xs text-muted sm:hidden">
-                                    {!item.isRead && (
-                                      <span className="inline-flex items-center gap-1 rounded-full bg-brand-pink-light px-2 py-0.5 text-[11px] font-bold text-brand-highlight">
-                                        <span
-                                          className="h-1.5 w-1.5 rounded-full bg-brand-highlight"
-                                          aria-hidden="true"
-                                        />
-                                        Mới
-                                      </span>
-                                    )}
-                                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                                      <Clock size={11} aria-hidden="true" />
-                                      {formatNotificationRelativeTime(item.sentAt)}
-                                    </span>
-                                  </div>
-                                </div>
-
-                                <p
-                                  className={`mt-1 break-words text-xs leading-relaxed text-text-secondary ${
-                                    splitOpen ? 'line-clamp-2' : 'sm:text-sm'
-                                  }`}
-                                >
-                                  {item.content}
-                                </p>
-
-                                {highlights.length > 0 && (
-                                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                                    {highlights.map((chip, idx) => {
-                                      const formatted = formatHighlightChip(chip);
-                                      const key = `list-${item.id}-${idx}`;
-                                      const isCopied = copiedKey === key;
-
-                                      if (!formatted.isCode) {
-                                        return (
-                                          <span
-                                            key={chip}
-                                            className="inline-flex items-center rounded-md border border-border bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-ink"
-                                          >
-                                            {formatted.label}
-                                          </span>
-                                        );
-                                      }
-
-                                      return (
-                                        <button
-                                          key={chip}
-                                          type="button"
-                                          title={`Nhấn để sao chép ${formatted.copyValue}`}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            void handleCopyValue(key, formatted.copyValue);
-                                          }}
-                                          className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-ink transition hover:border-brand-highlight"
-                                        >
-                                          <span>{formatted.label}</span>
-                                          {isCopied ? (
-                                            <Check size={11} className="text-state-success" aria-hidden="true" />
-                                          ) : (
-                                            <Copy size={11} className="text-muted" aria-hidden="true" />
-                                          )}
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                )}
-                              </div>
+                      return (
+                        <article
+                          key={item.id}
+                          onClick={() => handleSelectItem(item)}
+                          onDoubleClick={() => handleOpenItemTarget(item)}
+                          title={
+                            viewMode === 'split'
+                              ? 'Nhấp để xem nhanh · Nhấp đúp để mở trang xử lý'
+                              : 'Nhấp để mở trang xử lý'
+                          }
+                          className={`group relative flex cursor-pointer flex-col gap-2.5 px-4 py-3.5 transition-colors duration-150 sm:flex-row sm:items-start sm:justify-between ${
+                            isFading ? 'opacity-40' : ''
+                          } ${
+                            isSelected
+                              ? 'bg-brand-pink-surface'
+                              : !item.isRead
+                                ? 'bg-brand-pink-surface/35 hover:bg-brand-pink-surface/70'
+                                : 'bg-white hover:bg-surface-dashboard/50'
+                          }`}
+                        >
+                          <div className="flex min-w-0 flex-1 items-start gap-3">
+                            <div
+                              title={meta.label}
+                              className={`relative mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg ${meta.iconBgClass}`}
+                            >
+                              {meta.renderIcon(16)}
+                              {!item.isRead && (
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-brand-highlight ring-2 ring-white"
+                                />
+                              )}
                             </div>
 
-                            <div
-                              className="flex shrink-0 items-center justify-end gap-1.5 sm:flex-col sm:items-end sm:justify-between"
-                              onClick={(e) => e.stopPropagation()}
-                              onDoubleClick={(e) => e.stopPropagation()}
-                            >
-                              <div className="hidden items-center gap-2 text-xs text-muted sm:flex">
-                                {!item.isRead && (
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-brand-pink-light px-2 py-0.5 text-[11px] font-bold text-brand-highlight">
-                                    <span
-                                      className="h-1.5 w-1.5 rounded-full bg-brand-highlight"
-                                      aria-hidden="true"
-                                    />
-                                    Mới
-                                  </span>
-                                )}
-                                <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                                  <Clock size={11} aria-hidden="true" />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start justify-between gap-2 sm:block">
+                                <h3 className="min-w-0">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleSelectItem(item);
+                                    }}
+                                    className={`cursor-pointer break-words text-left text-sm leading-snug transition-colors group-hover:text-brand-highlight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-highlight ${
+                                      isSelected
+                                        ? 'font-bold text-brand-highlight'
+                                        : item.isRead
+                                          ? 'font-semibold text-ink'
+                                          : 'font-bold text-brand-ink'
+                                    }`}
+                                  >
+                                    {item.title}
+                                  </button>
+                                </h3>
+
+                                <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted sm:hidden">
                                   {formatNotificationRelativeTime(item.sentAt)}
                                 </span>
                               </div>
 
-                              {(!item.isRead || !splitOpen) && (
-                                <div className="flex items-center gap-1.5">
-                                  {!item.isRead && (
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      onClick={() => handleMarkItemReadSmooth(item.id)}
-                                      startIcon={<Check size={13} aria-hidden="true" />}
-                                    >
-                                      Đã đọc
-                                    </Button>
-                                  )}
-                                  {!splitOpen && (
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() => handleOpenItemTarget(item)}
-                                      endIcon={<ArrowRight size={13} aria-hidden="true" />}
-                                    >
-                                      Xem chi tiết
-                                    </Button>
-                                  )}
+                              <p
+                                className={`mt-0.5 break-words text-xs leading-relaxed text-text-secondary ${
+                                  splitOpen ? 'truncate' : 'line-clamp-2 sm:text-[13px]'
+                                }`}
+                              >
+                                {splitOpen
+                                  ? formatNotificationCompactSummary(item.title, item.content)
+                                  : item.content}
+                              </p>
+
+                              {highlights.length > 0 && (
+                                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                  {highlights.map((chip, idx) => {
+                                    const formatted = formatHighlightChip(chip);
+                                    const key = `list-${item.id}-${idx}`;
+                                    const isCopied = copiedKey === key;
+
+                                    if (!formatted.isCode) {
+                                      return (
+                                        <span
+                                          key={chip}
+                                          className="inline-flex items-center rounded-md border border-border/80 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-ink"
+                                        >
+                                          {formatted.label}
+                                        </span>
+                                      );
+                                    }
+
+                                    return (
+                                      <button
+                                        key={chip}
+                                        type="button"
+                                        title={`Nhấn để sao chép ${formatted.copyValue}`}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          void handleCopyValue(key, formatted.copyValue);
+                                        }}
+                                        className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border/80 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-ink transition hover:border-brand-highlight"
+                                      >
+                                        <span>{formatted.label}</span>
+                                        {isCopied ? (
+                                          <Check size={11} className="text-state-success" aria-hidden="true" />
+                                        ) : (
+                                          <Copy size={11} className="text-muted" aria-hidden="true" />
+                                        )}
+                                      </button>
+                                    );
+                                  })}
                                 </div>
                               )}
                             </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  </section>
-                ))}
+                          </div>
 
-                {center?.canLoadMore && (
-                  <div className="flex flex-col items-center gap-2 border-t border-border/60 pt-5">
-                    <p className="text-xs text-muted">
-                      Đang hiển thị {notifications.length} thông báo gần nhất
-                    </p>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      loading={loading}
-                      onClick={() => void center.loadMore()}
-                    >
-                      Tải thêm thông báo (tối đa 200 tin)
-                    </Button>
+                          <div
+                            className="flex shrink-0 items-center justify-end gap-2 sm:flex-col sm:items-end sm:justify-between sm:self-stretch"
+                            onClick={(e) => e.stopPropagation()}
+                            onDoubleClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="hidden items-center gap-2 text-xs text-muted sm:flex">
+                              {!item.isRead && (
+                                <span className="rounded-full bg-brand-pink-light px-2 py-0.5 text-[11px] font-bold text-brand-highlight">
+                                  Mới
+                                </span>
+                              )}
+                              <span className="whitespace-nowrap tabular-nums">
+                                {formatNotificationRelativeTime(item.sentAt)}
+                              </span>
+                            </div>
+
+                            {(!item.isRead || !splitOpen) && (
+                              <div className="flex items-center gap-1.5">
+                                {!item.isRead && (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => handleMarkItemReadSmooth(item.id)}
+                                    startIcon={<Check size={13} aria-hidden="true" />}
+                                  >
+                                    Đã đọc
+                                  </Button>
+                                )}
+                                {!splitOpen && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleOpenItemTarget(item)}
+                                    endIcon={<ArrowRight size={13} aria-hidden="true" />}
+                                  >
+                                    Xem chi tiết
+                                  </Button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
-                )}
-              </div>
-            )}
-          </div>
+                </section>
+              ))}
+
+              {center?.canLoadMore && (
+                <div className="flex flex-col items-center gap-2 border-t border-border/70 px-4 py-4">
+                  <p className="text-xs text-muted">
+                    Đang hiển thị {notifications.length} thông báo gần nhất
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    loading={loading}
+                    onClick={() => void center.loadMore()}
+                  >
+                    Tải thêm thông báo (tối đa 200 tin)
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
         </Card>
 
         {/* Right Slide-In Quick Inspector Panel */}
@@ -987,13 +975,13 @@ export const NotificationsPage: React.FC = () => {
             className="animate-inv-panel-in border border-border shadow-sm"
           >
             <div className="flex min-h-[25rem] flex-col justify-between p-5">
-              <div className="space-y-5">
+              <div className="space-y-4">
                 {/* Hero: Icon danh mục + Tiêu đề + Trạng thái */}
-                <div className="flex items-start gap-3.5">
+                <div className="flex items-start gap-3">
                   <span
-                    className={`inline-flex size-11 shrink-0 items-center justify-center rounded-2xl ${inspectorMeta.iconBgClass}`}
+                    className={`inline-flex size-10 shrink-0 items-center justify-center rounded-xl ${inspectorMeta.iconBgClass}`}
                   >
-                    {inspectorMeta.renderIcon(20)}
+                    {inspectorMeta.renderIcon(18)}
                   </span>
 
                   <div className="min-w-0 flex-1">
@@ -1001,7 +989,7 @@ export const NotificationsPage: React.FC = () => {
                       {selectedNotification.title}
                     </h4>
 
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
                       <Badge variant={inspectorMeta.badgeVariant}>{inspectorMeta.label}</Badge>
                       {!selectedNotification.isRead ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-brand-pink-light px-2 py-0.5 text-[11px] font-bold text-brand-highlight">
@@ -1015,21 +1003,14 @@ export const NotificationsPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Nội dung thông báo trên nền trắng sạch, đường nhấn mảnh bên trái */}
-                <div className="border-t border-border/60 pt-4">
-                  <p className="border-l-2 border-brand-pink-light pl-3.5 text-sm leading-relaxed text-ink">
-                    {selectedNotification.content}
-                  </p>
-                </div>
-
-                {/* Thông tin trích xuất dạng dòng thoáng theo chuẩn InventoryDetailPanel */}
-                {(inspectorExtracted.codes.length > 0 || inspectorExtracted.amounts.length > 0) && (
-                  <dl className="space-y-2.5 border-t border-border/60 pt-4 text-sm">
-                    {inspectorExtracted.codes.length > 0 && (
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <dt className="text-xs font-medium text-text-secondary">Mã tham chiếu</dt>
+                {/* Thông tin bóc tách dạng bảng khóa-giá trị rõ ràng, dễ quét */}
+                {inspectorDetails?.hasStructuredFacts && (
+                  <dl className="divide-y divide-border/60 rounded-xl border border-border/80 bg-surface-dashboard/40 px-3.5 text-xs">
+                    {inspectorDetails.codes.length > 0 && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                        <dt className="font-medium text-muted">Mã tham chiếu</dt>
                         <dd className="flex flex-wrap justify-end gap-1.5">
-                          {inspectorExtracted.codes.map((code, idx) => {
+                          {inspectorDetails.codes.map((code, idx) => {
                             const formatted = formatHighlightChip(code);
                             const key = `detail-${selectedNotification.id}-${idx}`;
                             const isCopied = copiedKey === key;
@@ -1039,7 +1020,7 @@ export const NotificationsPage: React.FC = () => {
                                 type="button"
                                 onClick={() => void handleCopyValue(key, formatted.copyValue)}
                                 title={`Sao chép ${formatted.copyValue}`}
-                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-surface-dashboard px-2.5 py-1 font-mono text-xs font-semibold text-brand-ink transition hover:bg-brand-pink-light hover:text-brand-highlight focus-visible:outline-2 focus-visible:outline-brand-highlight"
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border/80 bg-white px-2 py-0.5 font-mono text-xs font-semibold text-brand-ink transition hover:border-brand-pink hover:bg-brand-pink-surface hover:text-brand-highlight focus-visible:outline-2 focus-visible:outline-brand-highlight"
                               >
                                 <span>{formatted.label}</span>
                                 {isCopied ? (
@@ -1054,14 +1035,67 @@ export const NotificationsPage: React.FC = () => {
                       </div>
                     )}
 
-                    {inspectorExtracted.amounts.length > 0 && (
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <dt className="text-xs font-medium text-text-secondary">Giá trị ghi nhận</dt>
+                    {inspectorDetails.customerName && (
+                      <div className="flex items-center justify-between gap-3 py-2.5">
+                        <dt className="shrink-0 font-medium text-muted">Khách hàng</dt>
+                        <dd className="truncate font-semibold text-brand-ink">
+                          {inspectorDetails.customerName}
+                        </dd>
+                      </div>
+                    )}
+
+                    {inspectorDetails.customerPhone && (
+                      <div className="flex items-center justify-between gap-3 py-2.5">
+                        <dt className="shrink-0 font-medium text-muted">Số điện thoại</dt>
+                        <dd>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleCopyValue(
+                                `phone-${selectedNotification.id}`,
+                                inspectorDetails.customerPhone!,
+                              )
+                            }
+                            title={`Sao chép ${inspectorDetails.customerPhone}`}
+                            className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-xs font-semibold tabular-nums text-brand-ink transition hover:text-brand-highlight focus-visible:outline-2 focus-visible:outline-brand-highlight"
+                          >
+                            <span>{inspectorDetails.customerPhone}</span>
+                            {copiedKey === `phone-${selectedNotification.id}` ? (
+                              <Check size={12} className="text-state-success" aria-hidden="true" />
+                            ) : (
+                              <Copy size={11} className="text-muted" aria-hidden="true" />
+                            )}
+                          </button>
+                        </dd>
+                      </div>
+                    )}
+
+                    {(inspectorDetails.date || inspectorDetails.timeSlot) && (
+                      <div className="flex items-center justify-between gap-3 py-2.5">
+                        <dt className="shrink-0 font-medium text-muted">Thời gian hẹn</dt>
+                        <dd className="text-right font-semibold tabular-nums text-brand-ink">
+                          {inspectorDetails.date && inspectorDetails.timeSlot
+                            ? `${inspectorDetails.date} · ${inspectorDetails.timeSlot}`
+                            : inspectorDetails.date || inspectorDetails.timeSlot}
+                        </dd>
+                      </div>
+                    )}
+
+                    {inspectorDetails.itemCount && (
+                      <div className="flex items-center justify-between gap-3 py-2.5">
+                        <dt className="shrink-0 font-medium text-muted">Số lượng</dt>
+                        <dd className="font-semibold text-brand-ink">{inspectorDetails.itemCount}</dd>
+                      </div>
+                    )}
+
+                    {inspectorDetails.amounts.length > 0 && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                        <dt className="font-medium text-muted">Giá trị ghi nhận</dt>
                         <dd className="flex flex-wrap justify-end gap-2">
-                          {inspectorExtracted.amounts.map((amount) => (
+                          {inspectorDetails.amounts.map((amount) => (
                             <span
                               key={amount}
-                              className="text-base font-bold tabular-nums text-brand-highlight"
+                              className="text-sm font-bold tabular-nums text-brand-highlight"
                             >
                               {amount}
                             </span>
@@ -1071,6 +1105,28 @@ export const NotificationsPage: React.FC = () => {
                     )}
                   </dl>
                 )}
+
+                {/* Lý do tách riêng khi là thông báo hủy / từ chối */}
+                {inspectorDetails?.reason && (
+                  <div className="rounded-xl border border-brand-pink/35 bg-brand-pink-surface/65 px-3.5 py-2.5 text-xs leading-relaxed text-brand-ink">
+                    <span className="font-semibold text-brand-highlight">Lý do: </span>
+                    {inspectorDetails.reason}
+                  </div>
+                )}
+
+                {/* Nội dung gốc rõ ràng, tách câu dễ đọc */}
+                <div className="space-y-1.5 border-t border-border/60 pt-3.5">
+                  <p className="text-xs font-semibold text-muted">Nội dung thông báo</p>
+                  <p
+                    className={`whitespace-pre-line break-words leading-relaxed ${
+                      inspectorDetails?.hasStructuredFacts
+                        ? 'text-xs text-text-secondary'
+                        : 'text-sm text-ink'
+                    }`}
+                  >
+                    {selectedNotification.content}
+                  </p>
+                </div>
               </div>
 
               {/* Chân panel cố định vị trí: Hành động + Tin trước / Tin tiếp */}
