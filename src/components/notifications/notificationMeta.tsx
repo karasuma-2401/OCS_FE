@@ -174,6 +174,9 @@ export function resolveNotificationTargetLink(
   }
 
   if (notification.link && !notification.link.startsWith('/shop')) {
+    if (notification.link.startsWith('/my-payouts') || notification.link.startsWith('/my-settlements')) {
+      return '/my-consignments';
+    }
     return notification.link;
   }
 
@@ -182,9 +185,8 @@ export function resolveNotificationTargetLink(
       return '/appointments';
     case 'Consignment':
     case 'Buyout':
-      return '/my-consignments';
     case 'Payment':
-      return '/my-payouts';
+      return '/my-consignments';
     case 'Promotion':
       return '/catalog';
     default:
@@ -495,9 +497,8 @@ export function getNotificationActionLabel(
       return 'Xem lịch hẹn của tôi';
     case 'Consignment':
     case 'Buyout':
-      return 'Theo dõi ký gửi';
     case 'Payment':
-      return 'Xác nhận giải ngân';
+      return 'Theo dõi ký gửi';
     case 'Promotion':
       return 'Khám phá sản phẩm';
     default:
