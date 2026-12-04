@@ -30,9 +30,11 @@ const {
   extractNotificationHighlights,
   extractNotificationMetadata,
   formatHighlightChip,
+  formatNotificationCompactSummary,
   formatNotificationFullDateTime,
   getNotificationActionLabel,
   isNotificationToday,
+  parseNotificationDetails,
   resolveNotificationTargetLink,
 } = moduleObject.exports;
 
@@ -98,4 +100,43 @@ test('extractNotificationMetadata, getNotificationActionLabel, and formatNotific
   assert.equal(getNotificationActionLabel('Appointment', false), 'Xem lịch hẹn của tôi');
   assert.equal(formatNotificationFullDateTime('bad-date'), '');
   assert.match(formatNotificationFullDateTime('2026-11-24T07:30:00Z'), /\d{2}:\d{2} · /);
+});
+
+test('parseNotificationDetails extracts structured fields for appointments and cancellations', () => {
+  const created = parseNotificationDetails(
+    'Lịch hẹn ký gửi mới',
+    'Khách hàng Nguyen Ai My (0987654322) vừa đặt lịch hẹn ký gửi mã APT-261130-2199 vào ngày 30/11/2026 khung giờ 10:00 - 11:00 (Dự kiến 1 món).',
+  );
+  assert.equal(created.hasStructuredFacts, true);
+  assert.deepEqual(created.codes, ['#APT-261130-2199']);
+  assert.equal(created.customerName, 'Nguyen Ai My');
+  assert.equal(created.customerPhone, '0987654322');
+  assert.equal(created.date, '30/11/2026');
+  assert.equal(created.timeSlot, '10:00 – 11:00');
+  assert.equal(created.itemCount, '1 món');
+  assert.equal(created.reason, null);
+
+  const cancelled = parseNotificationDetails(
+    'Khách đã hủy lịch hẹn ký gửi',
+    'Lịch hẹn ký gửi mã APT-261117-1320 ngày 19/11/2026 của khách TS (0853596768) đã bị hủy. Lý do: Bận việc đột xuất.',
+  );
+  assert.equal(cancelled.customerName, 'TS');
+  assert.equal(cancelled.customerPhone, '0853596768');
+  assert.equal(cancelled.date, '19/11/2026');
+  assert.equal(cancelled.reason, 'Bận việc đột xuất');
+
+  assert.equal(
+    formatNotificationCompactSummary(
+      'Lịch hẹn ký gửi mới',
+      'Khách hàng Nguyen Ai My (0987654322) vừa đặt lịch hẹn ký gửi mã APT-261130-2199 vào ngày 30/11/2026 khung giờ 10:00 - 11:00 (Dự kiến 1 món).',
+    ),
+    'Nguyen Ai My · #APT-261130-2199 · 30/11 (10:00 – 11:00)',
+  );
+  assert.equal(
+    formatNotificationCompactSummary(
+      'Khách đã hủy lịch hẹn ký gửi',
+      'Lịch hẹn ký gửi mã APT-261117-1320 ngày 19/11/2026 của khách TS (0853596768) đã bị hủy. Lý do: Bận việc đột xuất.',
+    ),
+    'TS · #APT-261117-1320 · Ngày 19/11',
+  );
 });

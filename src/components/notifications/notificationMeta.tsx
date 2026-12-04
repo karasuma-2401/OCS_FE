@@ -341,6 +341,119 @@ export function extractNotificationMetadata(text: string): {
   return { codes, amounts };
 }
 
+export interface ParsedNotificationDetails {
+  codes: string[];
+  amounts: string[];
+  customerName: string | null;
+  customerPhone: string | null;
+  date: string | null;
+  timeSlot: string | null;
+  itemCount: string | null;
+  reason: string | null;
+  hasStructuredFacts: boolean;
+}
+
+export function parseNotificationDetails(title: string, content: string): ParsedNotificationDetails {
+  const combined = `${title ?? ''} ${content ?? ''}`.trim();
+  const { codes, amounts } = extractNotificationMetadata(combined);
+  const body = (content ?? '').trim();
+
+  // Match "Khách hàng Nguyen Ai My (0987654322)" or "của khách TS (0853596768)"
+  const customerWithPhoneMatch = body.match(
+    /(?:Khách hàng|của khách|khách hàng)\s+([^()\n.,:;]{1,80}?)\s*\((0\d{8,10})\)/i,
+  );
+  let customerName: string | null = customerWithPhoneMatch?.[1]?.trim() || null;
+  let customerPhone: string | null = customerWithPhoneMatch?.[2]?.trim() || null;
+
+  if (!customerPhone) {
+    const standalonePhone = body.match(/(?<!\d)(0\d{9})(?!\d)/);
+    if (standalonePhone) customerPhone = standalonePhone[1];
+  }
+
+  if (!customerName && customerPhone) {
+    const fallbackName = body.match(
+      /(?:Khách hàng|của khách)\s+([^()\n.,:;]{1,80}?)(?=\s+(?:vừa|đã|có|\())/i,
+    );
+    if (fallbackName?.[1]) customerName = fallbackName[1].trim();
+  }
+
+  // Match date "ngày 30/11/2026"
+  const dateMatch = body.match(/ngày\s+(\d{1,2}\/\d{1,2}\/\d{4})/i);
+  const date = dateMatch?.[1] ?? null;
+
+  // Match time slot "khung giờ 10:00 - 11:00"
+  const slotMatch = body.match(/khung giờ\s+(\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2})/i);
+  const timeSlot = slotMatch?.[1]?.replace(/\s*[-–]\s*/, ' – ') ?? null;
+
+  // Match item count "(Dự kiến 1 món)" / "Số lượng dự kiến: 1 món" / "tiếp nhận 3 món"
+  const countMatch = body.match(
+    /(?:Dự kiến|Số lượng dự kiến:?|tiếp nhận|gồm)\s*(\d+\s*(?:món|sản phẩm))/i,
+  );
+  const itemCount = countMatch?.[1]?.replace(/\s+/g, ' ').trim() ?? null;
+
+  // Match trailing reason "Lý do: ..."
+  const reasonMatch = body.match(/Lý do:\s*(.+?)\.?\s*$/i);
+  const reason = reasonMatch?.[1]?.trim() || null;
+
+  const hasStructuredFacts = Boolean(
+    codes.length > 0 ||
+      amounts.length > 0 ||
+      customerName ||
+      customerPhone ||
+      date ||
+      timeSlot ||
+      itemCount,
+  );
+
+  return {
+    codes,
+    amounts,
+    customerName,
+    customerPhone,
+    date,
+    timeSlot,
+    itemCount,
+    reason,
+    hasStructuredFacts,
+  };
+}
+
+/** Builds a concise 1-line scannable summary for compact notification popovers & lists. */
+export function formatNotificationCompactSummary(title: string, content: string): string {
+  const details = parseNotificationDetails(title, content);
+  if (!details.hasStructuredFacts && !details.reason) {
+    return (content ?? '').trim();
+  }
+
+  const parts: string[] = [];
+
+  if (details.customerName) {
+    parts.push(details.customerName);
+  }
+
+  if (details.codes.length > 0) {
+    parts.push(formatHighlightChip(details.codes[0]).label);
+  }
+
+  if (details.amounts.length > 0) {
+    parts.push(details.amounts[0]);
+  } else if (details.date && details.timeSlot) {
+    const shortDate = details.date.replace(/\/\d{4}$/, '');
+    parts.push(`${shortDate} (${details.timeSlot})`);
+  } else if (details.date) {
+    const shortDate = details.date.replace(/\/\d{4}$/, '');
+    parts.push(`Ngày ${shortDate}`);
+  } else if (details.itemCount) {
+    parts.push(details.itemCount);
+  }
+
+  if (details.reason && parts.length < 3) {
+    parts.push(details.reason);
+  }
+
+  return parts.length > 0 ? parts.join(' · ') : (content ?? '').trim();
+}
+
 export function formatNotificationFullDateTime(isoDate: string): string {
   if (!isoDate) return '';
   const date = new Date(isoDate);
