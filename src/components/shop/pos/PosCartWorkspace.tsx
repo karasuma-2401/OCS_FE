@@ -1050,7 +1050,7 @@ export const PosCartWorkspace: React.FC<PosCartWorkspaceProps> = ({
       >
         {/* Left Column (7 cols): Real Products from API Catalog */}
         <div className="lg:col-span-7 h-[520px] sm:h-[600px] lg:h-full min-h-0 flex flex-col overflow-hidden">
-          <Card className="!p-3.5 sm:!p-4 flex flex-col h-full min-h-0 overflow-hidden">
+          <Card className="!bg-white !p-3.5 sm:!p-4 flex flex-col h-full min-h-0 overflow-hidden">
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2.5">
               <div className="flex items-center gap-2">
                 <Package className="size-4.5 text-brand-highlight" aria-hidden="true" />
@@ -1083,7 +1083,7 @@ export const PosCartWorkspace: React.FC<PosCartWorkspaceProps> = ({
                     onClick={() => setSelectedCategory(catName)}
                     className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${selectedCategory === catName
                       ? 'bg-brand-highlight text-white shadow-xs'
-                      : 'bg-surface text-muted hover:text-ink hover:bg-surface-subtle'
+                      : 'bg-white text-muted hover:text-brand-highlight hover:bg-brand-pink-surface'
                       }`}
                   >
                     {catName}
@@ -1099,6 +1099,7 @@ export const PosCartWorkspace: React.FC<PosCartWorkspaceProps> = ({
                   value={selectedSize}
                   onChange={setSelectedSize}
                   className="w-28"
+                  surfaceClassName="bg-white"
                 />
 
                 <Combobox
@@ -1108,6 +1109,7 @@ export const PosCartWorkspace: React.FC<PosCartWorkspaceProps> = ({
                   value={sortOption}
                   onChange={(val) => setSortOption(val as ProductSortOption)}
                   className="w-32"
+                  surfaceClassName="bg-white"
                 />
 
                 <button
@@ -1117,7 +1119,7 @@ export const PosCartWorkspace: React.FC<PosCartWorkspaceProps> = ({
                   className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
                     hideInCart
                       ? 'border-brand-pink bg-brand-pink-light text-brand-highlight'
-                      : 'border-border/80 bg-paper text-muted hover:text-ink hover:bg-surface'
+                      : 'border-border/80 bg-white text-muted hover:text-ink hover:bg-surface'
                   }`}
                   title="Ẩn các sản phẩm đã thêm vào giỏ hoặc đang giữ ở đơn khác"
                 >
@@ -1164,7 +1166,7 @@ export const PosCartWorkspace: React.FC<PosCartWorkspaceProps> = ({
                     }}
                     placeholder="Quét mã vạch (Enter) hoặc tìm Barcode / tên món..."
                     disabled={isLookingUp}
-                    className="w-full rounded-xl border border-border bg-paper py-2 pl-9 pr-16 text-xs font-medium text-ink placeholder:text-muted/70 focus:border-brand-highlight focus:outline-none focus:ring-1 focus:ring-brand-highlight/30 transition-all disabled:opacity-60 shadow-2xs"
+                    className="w-full rounded-xl border border-border bg-white py-2 pl-9 pr-16 text-xs font-medium text-ink placeholder:text-muted/70 focus:border-brand-highlight focus:outline-none focus:ring-1 focus:ring-brand-highlight/30 transition-all disabled:opacity-60 shadow-2xs"
                   />
                   <div className="absolute inset-y-0 right-2 flex items-center gap-1">
                     {barcodeInput ? (
@@ -1311,7 +1313,7 @@ export const PosCartWorkspace: React.FC<PosCartWorkspaceProps> = ({
                             ? 'border-emerald-300 bg-emerald-50/40 shadow-xs'
                             : heldInOtherOrder
                               ? 'border-amber-300 bg-amber-50/35 shadow-xs'
-                              : 'border-border/80 bg-paper hover:border-brand-pink hover:shadow-xs'
+                              : 'border-border/80 bg-white hover:border-brand-pink hover:shadow-xs'
                             }`}
                         >
                           {/* Thumbnail */}
@@ -1459,7 +1461,7 @@ export const PosCartWorkspace: React.FC<PosCartWorkspaceProps> = ({
         <div className="lg:col-span-5 h-[520px] sm:h-[600px] lg:h-full min-h-0 flex flex-col overflow-hidden">
           <Card
             id="pos-cart-till"
-            className="!p-3.5 sm:!p-4 flex flex-col h-full min-h-0 relative transition-all border-brand-lavender/40 overflow-hidden"
+            className="!bg-white !p-3.5 sm:!p-4 flex flex-col h-full min-h-0 relative transition-all border-brand-lavender/40 overflow-hidden"
           >
             {/* Target anchor for flying animation */}
             <div
@@ -1479,7 +1481,7 @@ export const PosCartWorkspace: React.FC<PosCartWorkspaceProps> = ({
                     <ShoppingCart className="size-4" aria-hidden="true" />
                   </div>
                   <h3 className="text-sm sm:text-base font-bold text-ink truncate">
-                    {activeOrder.label} · {cart.length} món
+                    {cart.length} món
                   </h3>
                 </div>
 
@@ -1525,7 +1527,7 @@ export const PosCartWorkspace: React.FC<PosCartWorkspaceProps> = ({
                         className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold transition-all shrink-0 ${
                           isSelected
                             ? 'border-brand-highlight bg-brand-pink-light/75 text-brand-ink shadow-2xs'
-                            : 'border-border/70 bg-surface/70 text-muted hover:text-ink hover:bg-surface'
+                            : 'border-border/70 bg-white text-muted hover:text-brand-highlight hover:bg-brand-pink-surface hover:border-brand-pink/50'
                         }`}
                       >
                         <button
@@ -1534,17 +1536,6 @@ export const PosCartWorkspace: React.FC<PosCartWorkspaceProps> = ({
                           className="inline-flex items-center gap-1 cursor-pointer"
                         >
                           <span>{order.label}</span>
-                          {order.items.length > 0 && (
-                            <span
-                              className={`inline-flex min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-extrabold leading-tight ${
-                                isSelected
-                                  ? 'bg-brand-highlight text-white'
-                                  : 'bg-border/70 text-ink'
-                              }`}
-                            >
-                              {order.items.length}
-                            </span>
-                          )}
                         </button>
                         {ordersState.orders.length > 1 && (
                           <button
@@ -1742,7 +1733,7 @@ export const PosCartWorkspace: React.FC<PosCartWorkspaceProps> = ({
               ) : (
                 <>
                   {/* Payment Method Selector */}
-                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface border border-border/60">
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white border border-border/60">
                     <button
                       type="button"
                       onClick={() => {
@@ -1750,8 +1741,8 @@ export const PosCartWorkspace: React.FC<PosCartWorkspaceProps> = ({
                         setCheckoutError(null);
                       }}
                       className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${paymentMethod === 'cash'
-                        ? 'bg-paper text-brand-ink shadow-xs border border-brand-pink/40'
-                        : 'text-muted hover:text-ink hover:bg-surface-subtle'
+                        ? 'bg-white text-brand-ink shadow-xs border border-brand-pink/40'
+                        : 'text-muted hover:text-brand-highlight hover:bg-brand-pink-surface'
                         }`}
                     >
                       <Banknote className="size-3.5 text-brand-highlight" aria-hidden="true" />
@@ -1765,8 +1756,8 @@ export const PosCartWorkspace: React.FC<PosCartWorkspaceProps> = ({
                         setCheckoutError(null);
                       }}
                       className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${paymentMethod === 'vietqr'
-                        ? 'bg-paper text-brand-ink shadow-xs border border-brand-pink/40'
-                        : 'text-muted hover:text-ink hover:bg-surface-subtle'
+                        ? 'bg-white text-brand-ink shadow-xs border border-brand-pink/40'
+                        : 'text-muted hover:text-brand-highlight hover:bg-brand-pink-surface'
                         }`}
                     >
                       <QrCode className="size-3.5 text-brand-highlight" aria-hidden="true" />
@@ -1776,7 +1767,7 @@ export const PosCartWorkspace: React.FC<PosCartWorkspaceProps> = ({
 
                   {/* Cash Payment Section */}
                   {paymentMethod === 'cash' && (
-                    <div className="rounded-xl border border-border/80 bg-surface/35 p-2 space-y-1.5 shadow-2xs">
+                    <div className="mt-4 rounded-xl border border-border/80 bg-brand-pink-light/60 p-2 space-y-1.5 shadow-2xs">
                       <div className="flex items-center justify-between flex-wrap gap-1">
                         <label htmlFor="cash-given-input" className="text-[11.5px] font-bold text-ink">
                           Tiền khách đưa:
@@ -1842,7 +1833,7 @@ export const PosCartWorkspace: React.FC<PosCartWorkspaceProps> = ({
                               }
                             }}
                             placeholder="0"
-                            className="w-full rounded-xl border border-border bg-paper py-1.5 pl-3 pr-7 text-right text-base sm:text-lg font-black text-ink placeholder:text-muted/60 focus:border-brand-highlight focus:outline-none focus:ring-1 focus:ring-brand-highlight/30 shadow-2xs"
+                            className="w-full rounded-xl border border-border bg-white py-1.5 pl-3 pr-7 text-right text-base sm:text-lg font-black text-ink placeholder:text-muted/60 focus:border-brand-highlight focus:outline-none focus:ring-1 focus:ring-brand-highlight/30 shadow-2xs"
                           />
                           <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs font-bold text-muted">
                             ₫

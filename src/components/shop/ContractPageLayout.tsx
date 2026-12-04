@@ -39,7 +39,7 @@ export function ContractPageLayout({
   const [logoutError, setLogoutError] = useState(false);
   const canOpen = (id: ShopNavId) => id === 'dashboard' || (hasPermission(screenPermissions[id]) && (!screenRequirements[id] || hasPermission(screenRequirements[id])));
   return (
-    <div className="flex min-h-screen flex-col gap-4 bg-surface-dashboard px-3 pb-12 pt-[11px] lg:flex-row lg:items-start print:m-0 print:min-h-0 print:block print:bg-white print:p-0">
+    <div className="flex min-h-screen flex-col gap-4 bg-white px-3 pb-12 pt-[11px] lg:flex-row lg:items-start print:m-0 print:min-h-0 print:block print:bg-white print:p-0">
       <ShopNavBar
         className="print:hidden"
         activeItem={isNotificationsRoute ? null : activeItem}

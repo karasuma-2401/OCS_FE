@@ -184,16 +184,23 @@ export default function ShopNavBar({
   };
 
   return (
-    <header
-      className={`
-      relative z-[100] w-full rounded-card border border-brand-pink-light bg-surface-default font-sans shadow-sm
-      transition-[width] duration-200 lg:sticky lg:top-3 lg:h-[calc(100vh-24px)] lg:shrink-0 print:hidden
-      ${collapsed ? "lg:w-16" : "lg:w-64"} ${className} [&_a:focus-visible]:outline-2
-      [&_a:focus-visible]:outline-offset-[-2px] [&_a:focus-visible]:outline-brand-pink-focus
-      [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2
-      [&_button:focus-visible]:outline-brand-pink-focus
-    `}
-    >
+    <>
+      <div
+        aria-hidden="true"
+        className={`hidden lg:block lg:shrink-0 transition-[width] duration-200 print:hidden ${
+          collapsed ? "lg:w-16" : "lg:w-64"
+        }`}
+      />
+      <header
+        className={`
+        relative z-[100] w-full rounded-card border border-brand-pink-light bg-surface-default font-sans shadow-sm
+        transition-[width] duration-200 lg:fixed lg:left-3 lg:top-3 lg:h-[calc(100vh-24px)] print:hidden
+        ${collapsed ? "lg:w-16" : "lg:w-64"} ${className} [&_a:focus-visible]:outline-2
+        [&_a:focus-visible]:outline-offset-[-2px] [&_a:focus-visible]:outline-brand-pink-focus
+        [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2
+        [&_button:focus-visible]:outline-brand-pink-focus
+      `}
+      >
       <button
         type="button"
         className="absolute -right-3 top-14 z-10 hidden size-7 cursor-pointer items-center justify-center rounded-full border border-brand-pink-light bg-surface-default text-text-secondary shadow-sm transition-colors hover:bg-brand-pink-surface hover:text-brand-highlight lg:flex"
@@ -372,5 +379,6 @@ export default function ShopNavBar({
         </div>
       </div>
     </header>
+    </>
   );
 }
