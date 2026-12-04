@@ -8,6 +8,7 @@ import ts from 'typescript';
 
 const require = createRequire(import.meta.url);
 const permissions = { screenPaths: {
+  dashboard: '/shop/dashboard',
   pos: '/shop/pos', inventory: '/shop/inventory', expiry: '/shop/expiry', consignment: '/shop/consignment',
   customers: '/shop/customers', settlement: '/shop/settlement', reports: '/shop/reports',
   settings: '/shop/settings', accounts: '/admin/accounts',
@@ -22,6 +23,15 @@ const localRequire = name => {
 };
 new Function('require', 'module', 'exports', compiled)(localRequire, module, module.exports);
 const ShopNavBar = module.exports.default;
+
+test('overview is a separate selected sidebar destination without exposing other screens', () => {
+  const html = renderToStaticMarkup(React.createElement(ShopNavBar, {
+    activeItem: 'dashboard', allowedItems: ['dashboard'],
+  }));
+  assert.match(html, /href="\/shop\/dashboard"[^>]*aria-current="page"/);
+  assert.match(html, /Tổng Quan/);
+  assert.doesNotMatch(html, /href="\/shop\/reports"|href="\/shop\/inventory"|href="\/shop\/pos"/);
+});
 
 test('shop navigation shows only allowed screens and marks the current page', () => {
   const html = renderToStaticMarkup(React.createElement(ShopNavBar, {

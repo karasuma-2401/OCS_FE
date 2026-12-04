@@ -103,13 +103,15 @@ export function InventoryManagement() {
   const [params] = useSearchParams();
   const requestedQuery = params.get("q")?.trim() ?? "";
   const requestedProductId = params.get("productId");
+  const requestedStatus = saleStatuses.find(value => value === params.get("status")) ?? "";
+  const requestedLocation = params.get("unassigned") === "true" ? UNASSIGNED_LOCATION_VALUE : "";
   const toast = useToast();
 
   // Bộ lọc & phân trang
   const [search, setSearch] = useState(requestedQuery);
   const [query, setQuery] = useState(requestedQuery);
-  const [status, setStatus] = useState("");
-  const [locationFilter, setLocationFilter] = useState("");
+  const [status, setStatus] = useState<string>(requestedStatus);
+  const [locationFilter, setLocationFilter] = useState(requestedLocation);
   const [sourceType, setSourceType] = useState("");
   const [sort, setSort] = useState("newest");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
@@ -186,13 +188,13 @@ export function InventoryManagement() {
     setSearch(requestedQuery);
     setQuery(requestedQuery);
     setPage(1);
-    setStatus("");
-    setLocationFilter("");
+    setStatus(requestedStatus);
+    setLocationFilter(requestedLocation);
     setSourceType("");
     setHighlightedId(requestedProductId);
     setSelectedId(requestedProductId);
     autoSelectBarcodeRef.current = requestedProductId ? null : requestedQuery || null;
-  }, [requestedQuery, requestedProductId]);
+  }, [requestedQuery, requestedProductId, requestedStatus, requestedLocation]);
 
   const hasFilters = Boolean(
     query || status || locationFilter || sourceType,

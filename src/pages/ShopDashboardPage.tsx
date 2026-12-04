@@ -16,6 +16,7 @@ import { CustomerReturnButton } from '@/components/shop/customers/CustomerReturn
 import { IncidentManagement } from '@/components/shop/IncidentManagement';
 import { SettlementManagement } from '@/components/shop/SettlementManagement';
 import { ReportsDashboard } from '@/components/shop/ReportsDashboard';
+import { ShopOverviewDashboard } from '@/components/shop/dashboard/ShopOverviewDashboard';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { PosPage } from '@/components/shop/pos/PosPage';
 import { screenByPath, screenOrder, screenPaths, screenPermissions, screenRequirements, type ShopNavId } from '@/auth/permissions';
@@ -25,6 +26,7 @@ interface ShopDashboardPageProps {
 }
 
 const tabTitles: Record<ShopNavId, { title: string; desc: string }> = {
+  dashboard: { title: 'Tổng quan cửa hàng', desc: 'Tình hình kinh doanh và công việc cần xử lý.' },
   withdrawals: { title: 'Rút Hàng Sớm', desc: 'Duyệt yêu cầu, thu phí và bàn giao hàng rút sớm.' },
   pos: {
     title: 'POS Bán Hàng Trực Tiếp',
@@ -93,6 +95,7 @@ export const ShopDashboardPage: React.FC<ShopDashboardPageProps> = ({ initialTab
 
   const currentTabInfo = tabTitles[activeTab];
   const canOpenScreen = (id: ShopNavId) => {
+    if (id === 'dashboard') return true;
     if (id === 'expiry' && hasRole('Admin')) return true;
     const required = screenRequirements[id];
     return hasPermission(screenPermissions[id]) && (!required || hasPermission(required));
@@ -139,7 +142,7 @@ export const ShopDashboardPage: React.FC<ShopDashboardPageProps> = ({ initialTab
 
         {logoutError && <p role="alert" className="mb-4 text-sm text-red-700">Không thể đăng xuất. Vui lòng thử lại.</p>}
         <CustomerReturnButton />
-        {activeTab === 'customers' ? <CustomerManagement /> : activeTab === 'accounts' ? <AccountManagement /> : activeTab === 'consignment' ? <AppointmentManagement /> : activeTab === 'inventory' ? <InventoryManagement /> : activeTab === 'withdrawals' ? <StaffEarlyWithdrawalsPage /> : activeTab === 'expiry' ? <ExpiryProcessingPage /> : activeTab === 'buyout' ? <BuyoutManagement /> : activeTab === 'pos' ? <PosPage /> : activeTab === 'settings' ? <SystemSettingsWorkspace /> : activeTab === 'incidents' ? <IncidentManagement /> : activeTab === 'settlement' ? <SettlementManagement /> : activeTab === 'reports' ? <ReportsDashboard /> : <>
+        {activeTab === 'dashboard' ? <ShopOverviewDashboard /> : activeTab === 'customers' ? <CustomerManagement /> : activeTab === 'accounts' ? <AccountManagement /> : activeTab === 'consignment' ? <AppointmentManagement /> : activeTab === 'inventory' ? <InventoryManagement /> : activeTab === 'withdrawals' ? <StaffEarlyWithdrawalsPage /> : activeTab === 'expiry' ? <ExpiryProcessingPage /> : activeTab === 'buyout' ? <BuyoutManagement /> : activeTab === 'pos' ? <PosPage /> : activeTab === 'settings' ? <SystemSettingsWorkspace /> : activeTab === 'incidents' ? <IncidentManagement /> : activeTab === 'settlement' ? <SettlementManagement /> : activeTab === 'reports' ? <ReportsDashboard /> : <>
           <PageHeaderCard
             icon={activeTab === 'customers' ? <Users size={24} aria-hidden="true" /> : <BarChart3 size={24} aria-hidden="true" />}
             title={currentTabInfo.title}
