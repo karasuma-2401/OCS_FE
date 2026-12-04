@@ -2,11 +2,15 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Clock3, Plus } from 'lucide-react';
 import { appointmentApi, type ManagedTimeSlot } from '@/api/appointmentApi';
 import { parseProblemDetails } from '@/api/auth';
-import { Badge, Button, Card, ErrorState, Input, Modal, Select, SkeletonLoading } from '@/components/shared';
+import { AlertBanner, Badge, Button, Card, Combobox, ErrorState, Input, Modal, SkeletonLoading, Table } from '@/components/shared';
 import { ContractPageLayout } from '@/components/shop/ContractPageLayout';
 
 type FormState = { startTime: string; endTime: string; maxCustomers: string; isActive: boolean };
 const blank = (): FormState => ({ startTime: '', endTime: '', maxCustomers: '5', isActive: true });
+const STATUS_OPTIONS = [
+  { value: 'active', label: 'Đang áp dụng' },
+  { value: 'inactive', label: 'Ngừng áp dụng' },
+];
 
 export function AppointmentSlotsPage() {
   const [slots, setSlots] = useState<ManagedTimeSlot[]>([]);
@@ -51,21 +55,36 @@ export function AppointmentSlotsPage() {
     } finally { setSaving(false); }
   };
 
-  return <ContractPageLayout title="Quản lý khung giờ hẹn" description="Thiết lập giờ tiếp nhận và số khách tối đa cho mỗi khung giờ trong một ngày." backTo="/shop/consignment" backLabel="Lịch hẹn và tiếp nhận">
+  return <ContractPageLayout title="Quản lý khung giờ hẹn" description="Thiết lập giờ tiếp nhận và số khách tối đa cho mỗi khung giờ trong một ngày." icon={<Clock3 size={22} aria-hidden="true" />} headerActions={<Button startIcon={<Plus size={16} aria-hidden="true" />} onClick={() => openEditor(null)}>Thêm khung giờ</Button>} backTo="/shop/consignment" backLabel="Lịch hẹn và tiếp nhận">
     <div className="space-y-5">
-      {notice && <p role="status" className="rounded-card bg-state-success-soft px-4 py-3 text-sm text-state-success-strong">{notice}</p>}
-      <Card title="Khung giờ tiếp nhận" description="Khung giờ đang áp dụng được hiển thị khi khách đặt lịch." actions={<Button startIcon={<Plus size={16} />} onClick={() => openEditor(null)}>Thêm khung giờ</Button>}>
-        {loading ? <SkeletonLoading variant="table" columns={4} label="Đang tải khung giờ..." /> : error ? <ErrorState description={error} onRetry={() => setRetry(value => value + 1)} /> : slots.length === 0 ? <div className="py-12 text-center"><Clock3 className="mx-auto mb-3 text-brand-highlight" size={28} aria-hidden="true" /><p className="font-bold text-ink">Chưa có khung giờ tiếp nhận</p><p className="mt-1 text-sm text-muted">Thêm khung giờ đầu tiên để khách có thể đặt lịch.</p></div> : <div className="overflow-x-auto"><table className="w-full min-w-[580px] text-left text-sm"><thead className="bg-brand-pink-surface text-xs uppercase tracking-wide text-muted"><tr><th className="px-4 py-3">Khung giờ</th><th className="px-4 py-3">Số khách tối đa / ngày</th><th className="px-4 py-3">Trạng thái</th><th className="px-4 py-3"><span className="sr-only">Thao tác</span></th></tr></thead><tbody className="divide-y divide-border">{slots.map(slot => <tr key={slot.id} className="hover:bg-brand-pink-surface/40"><td className="px-4 py-4 font-bold text-ink">{slot.startTime.slice(0, 5)} – {slot.endTime.slice(0, 5)}{slot.hasAppointments && <span className="mt-1 block text-xs font-normal text-muted">Đã có lịch hẹn</span>}</td><td className="px-4 py-4 tabular-nums">{slot.maxCustomers} khách</td><td className="px-4 py-4"><Badge variant={slot.isActive ? 'success' : 'neutral'}>{slot.isActive ? 'Đang áp dụng' : 'Ngừng áp dụng'}</Badge></td><td className="px-4 py-4 text-right"><Button variant="outline" size="sm" onClick={() => openEditor(slot)}>Chỉnh sửa</Button></td></tr>)}</tbody></table></div>}
+      {notice && <AlertBanner variant="success" message={notice} onClose={() => setNotice('')} />}
+      <Card className="!overflow-hidden !bg-white !p-0">
+        <div className="border-b border-border px-4 py-5 sm:px-6">
+          <h2 className="text-base font-bold text-brand-ink">Khung giờ tiếp nhận</h2>
+          <p className="mt-0.5 text-xs text-text-secondary">{loading ? 'Đang tải khung giờ…' : `${slots.length} khung giờ · ${slots.filter(slot => slot.isActive).length} đang áp dụng`}</p>
+        </div>
+        {loading ? <SkeletonLoading variant="table" columns={4} label="Đang tải khung giờ..." /> : error ? <ErrorState title="Không thể tải khung giờ" description={error} onRetry={() => setRetry(value => value + 1)} className="!rounded-none !border-0 !bg-white" /> : <Table<ManagedTimeSlot>
+          className="!rounded-none !border-0 !bg-white"
+          data={slots}
+          rowKey="id"
+          emptyTitle="Chưa có khung giờ tiếp nhận"
+          emptyMessage="Thêm khung giờ đầu tiên để khách có thể đặt lịch."
+          columns={[
+            { key: 'time', header: 'Khung giờ', render: slot => <div><p className="font-semibold text-brand-ink">{slot.startTime.slice(0, 5)} – {slot.endTime.slice(0, 5)}</p>{slot.hasAppointments && <p className="mt-1 text-xs text-text-secondary">Đã có lịch hẹn</p>}</div> },
+            { key: 'capacity', header: 'Số khách tối đa / ngày', render: slot => <span className="tabular-nums">{slot.maxCustomers} khách</span> },
+            { key: 'status', header: 'Trạng thái', render: slot => <Badge variant={slot.isActive ? 'success' : 'neutral'}>{slot.isActive ? 'Đang áp dụng' : 'Ngừng áp dụng'}</Badge> },
+            { key: 'action', header: 'Thao tác', headerClassName: 'text-right', cellClassName: 'text-right', render: slot => <Button variant="outline" size="sm" onClick={() => openEditor(slot)}>Chỉnh sửa</Button> },
+          ]}
+        />}
+        <p className="border-t border-border bg-surface-dashboard/50 px-4 py-3 text-xs leading-5 text-text-secondary sm:px-6">Ngừng áp dụng sẽ ẩn khung giờ khỏi lượt đặt mới; các lịch đã đặt vẫn được giữ. Với khung giờ đã có lịch, hãy tạo khung giờ mới nếu muốn thay đổi giờ bắt đầu hoặc kết thúc.</p>
       </Card>
-      <p className="text-sm leading-6 text-muted">Ngừng áp dụng sẽ ẩn khung giờ khỏi lượt đặt mới; các lịch đã đặt vẫn được giữ. Với khung giờ đã có lịch, hãy tạo khung giờ mới nếu muốn thay đổi giờ bắt đầu hoặc kết thúc.</p>
     </div>
-    <Modal open={open} onClose={() => { if (!saving) setOpen(false); }} title={editing ? 'Chỉnh sửa khung giờ' : 'Thêm khung giờ'} description="Số khách tối đa áp dụng riêng cho từng ngày." disabled={saving} footer={<><Button variant="outline" onClick={() => setOpen(false)}>Hủy</Button><Button type="submit" form="slot-form" loading={saving}>Lưu khung giờ</Button></>}>
+    <Modal open={open} onClose={() => { if (!saving) setOpen(false); }} title={editing ? 'Chỉnh sửa khung giờ' : 'Thêm khung giờ'} description="Số khách tối đa áp dụng riêng cho từng ngày." disabled={saving} error={formError || undefined} className="!overflow-hidden !rounded-card !bg-white [&>header]:!rounded-t-card" contentClassName="!bg-white" footerClassName="!bg-white" footer={<><Button variant="outline" onClick={() => setOpen(false)}>Hủy</Button><Button type="submit" form="slot-form" loading={saving}>Lưu khung giờ</Button></>}>
       <form id="slot-form" onSubmit={event => void submit(event)} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2"><Input type="time" label="Giờ bắt đầu" required disabled={editing?.hasAppointments} value={form.startTime} onChange={event => setForm({ ...form, startTime: event.target.value })} /><Input type="time" label="Giờ kết thúc" required disabled={editing?.hasAppointments} value={form.endTime} onChange={event => setForm({ ...form, endTime: event.target.value })} /></div>
         {editing?.hasAppointments && <p className="text-xs leading-5 text-muted">Không thể đổi giờ vì đã có lịch hẹn sử dụng khung giờ này.</p>}
         <Input label="Số khách tối đa mỗi ngày" type="number" min={1} max={200} step={1} required value={form.maxCustomers} onChange={event => setForm({ ...form, maxCustomers: event.target.value })} />
-        <Select label="Trạng thái" value={form.isActive ? 'active' : 'inactive'} onChange={event => setForm({ ...form, isActive: event.target.value === 'active' })}><option value="active">Đang áp dụng</option><option value="inactive">Ngừng áp dụng</option></Select>
-        {formError && <p role="alert" className="rounded-xl bg-state-danger-soft p-3 text-sm text-state-danger">{formError}</p>}
+        <Combobox label="Trạng thái" value={form.isActive ? 'active' : 'inactive'} options={STATUS_OPTIONS} onChange={value => setForm(current => ({ ...current, isActive: value === 'active' }))} />
       </form>
     </Modal>
   </ContractPageLayout>;

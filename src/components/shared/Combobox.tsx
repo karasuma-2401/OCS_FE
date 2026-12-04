@@ -156,8 +156,23 @@ export function Combobox({ options, value, onChange, ariaLabel, label, placehold
             onMouseDown={(event) => event.preventDefault()}
             onMouseEnter={() => { if (!option.disabled) setActive(index); }}
             onClick={() => choose(index)}
-            className={`flex items-center justify-between gap-2 rounded-lg ${size === 'sm' ? 'px-2.5 py-1.5 text-xs font-medium' : 'px-3 py-2.5 text-sm'} ${option.disabled ? 'cursor-not-allowed text-muted/50' : `cursor-pointer ${active === index ? 'bg-brand-pink-surface text-brand-highlight' : 'text-ink'}`}`}
-          ><span>{option.label}</span>{option.value === value && <Check size={size === 'sm' ? 14 : 16} className="shrink-0 text-brand-highlight" aria-hidden="true" />}</li>)}
+            className={`flex items-center justify-between gap-2 rounded-lg transition-all duration-150 ease-out select-none ${size === 'sm' ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-2.5 text-sm'} ${
+              option.disabled
+                ? 'cursor-not-allowed text-muted/50'
+                : `cursor-pointer active:scale-[0.98] ${
+                    active === index
+                      ? 'bg-brand-pink-surface text-brand-highlight font-semibold translate-x-1 shadow-xs'
+                      : option.value === value
+                        ? 'bg-brand-pink-surface/60 text-brand-highlight font-medium'
+                        : 'text-ink hover:bg-brand-pink-surface/40 hover:text-brand-highlight hover:translate-x-0.5'
+                  }`
+            }`}
+          >
+            <span>{option.label}</span>
+            {option.value === value && (
+              <Check size={size === 'sm' ? 14 : 16} className="shrink-0 text-brand-highlight animate-inv-pop" aria-hidden="true" />
+            )}
+          </li>)}
         </ul>}
       </div>
       {(error || helperText) && <p id={descriptionId} className={`mt-1.5 text-xs ${error ? 'text-state-danger' : 'text-muted'}`}>{error || helperText}</p>}

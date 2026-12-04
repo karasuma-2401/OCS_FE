@@ -30,7 +30,9 @@ test('expiry row selection keeps the accent and opens a popup only through Detai
     if (name === '@/components/shop/ShopSummaryStrip') return { ShopSummaryStrip: () => null };
     if (name === '@/components/shop/ListFilterChips') return { ListFilterChips: () => null };
     if (name === '@/components/shop/ExpiryDetailsModal') return { ExpiryDetailsModal: props => { modal = props; return null; }, expiryDate: x => x, expiryLabel: () => '', ExpiryTypeBadge: () => null };
-    if (name === '@/api/expiry') return {};
+    if (name === 'react-router-dom') return { useSearchParams: () => [new URLSearchParams(), () => {}] };
+    if (name === '@/components/shop/customers/useLinkedRecord') return { useLinkedRecord: () => ({ record: null, error: '', retry() {} }) };
+    if (name === '@/api/expiry') return { expiryApi: {} };
     if (name === 'lucide-react') return new Proxy({}, { get: () => () => null });
     return require(name);
   }, module, module.exports);

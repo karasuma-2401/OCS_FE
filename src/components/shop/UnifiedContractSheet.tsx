@@ -1,4 +1,5 @@
 import React from 'react';
+import { ContractTermsView } from '@/components/shop/ContractTermsRichText';
 
 export interface UnifiedContractProduct {
   id?: string;
@@ -219,26 +220,26 @@ export const UnifiedContractSheet: React.FC<UnifiedContractSheetProps> = ({
 
       <div
         id={printableId}
-        className="rounded-2xl border border-gray-300 bg-white p-6 sm:p-10 text-gray-900 shadow-md print:border-none print:p-0 print:shadow-none select-text text-xs leading-normal font-sans"
+        className="rounded-2xl border border-border bg-surface-default p-6 sm:p-10 text-ink shadow-sm print:border-none print:p-0 print:shadow-none select-text text-xs leading-normal font-sans"
       >
         {/* Header Hành chính chuẩn Việt Nam (Nghị định 30/2020/NĐ-CP) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-b-2 border-gray-800 pb-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-b-2 border-ink pb-4">
           {/* Cột trái: Đơn vị ban hành & Số hiệu văn bản */}
           <div className="text-center sm:text-left space-y-1">
-            <h1 className="text-xs sm:text-sm font-black uppercase tracking-tight text-gray-900">
+            <h1 className="text-xs sm:text-sm font-black uppercase tracking-tight text-ink">
               {organizationName || 'CỬA HÀNG OLD CLOTHES STORE (OCS)'}
             </h1>
             {headerText ? (
-              <p className="text-[10.5px] text-gray-600 whitespace-pre-line">
+              <p className="text-[10.5px] text-muted whitespace-pre-line">
                 {headerText}
               </p>
             ) : (
-              <p className="text-[11px] font-semibold text-gray-700">
+              <p className="text-[11px] font-semibold text-text-secondary">
                 Chuỗi Ký Gửi & Thời Trang Tuyển Chọn
               </p>
             )}
-            <p className="text-xs font-bold text-gray-900 mt-1">
-              Số: <span className="font-mono text-rose-950 font-black">{contractNumber || (isDraftPreview ? '[TẠO MỚI KHI LƯU]' : 'HĐ-KÝ-GỬI')}</span>
+            <p className="text-xs font-bold text-ink mt-1">
+              Số: <span className="font-mono text-brand-highlight print:!text-black font-black">{contractNumber || (isDraftPreview ? '[TẠO MỚI KHI LƯU]' : 'HĐ-KÝ-GỬI')}</span>
             </p>
             {storeAddress && (
               <p className="text-[10.5px] text-gray-600">
@@ -383,24 +384,24 @@ export const UnifiedContractSheet: React.FC<UnifiedContractSheetProps> = ({
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse border border-gray-400 text-left text-xs">
-              <thead className="bg-gray-100 text-gray-800">
+            <table className="w-full border-collapse border border-border print:!border-gray-500 text-left text-xs">
+              <thead className="bg-surface-dashboard/80 text-text-secondary print:!bg-gray-100 print:!text-black">
                 <tr>
-                  <th className="border border-gray-400 px-2 py-2 text-center w-8">STT</th>
-                  <th className="border border-gray-400 px-2.5 py-2">Tên sản phẩm</th>
-                  <th className="border border-gray-400 px-2 py-2 text-center w-28">Mã vạch</th>
-                  <th className="border border-gray-400 px-2 py-2">Phân loại & Hiệu</th>
-                  <th className="border border-gray-400 px-1.5 py-2 text-center w-14">Size / Vải</th>
-                  <th className="border border-gray-400 px-1.5 py-2 text-center w-14">Độ mới</th>
-                  <th className="border border-gray-400 px-2 py-2 text-right w-24">Giá niêm yết</th>
-                  <th className="border border-gray-400 px-1.5 py-2 text-center w-16">Hoa hồng</th>
-                  <th className="border border-gray-400 px-2 py-2 text-right w-28">Dự kiến nhận</th>
+                  <th className="border border-border print:!border-gray-500 px-2 py-2 text-center font-semibold w-8">STT</th>
+                  <th className="border border-border print:!border-gray-500 px-2.5 py-2 font-semibold">Tên sản phẩm</th>
+                  <th className="border border-border print:!border-gray-500 px-2 py-2 text-center font-semibold w-28">Mã vạch</th>
+                  <th className="border border-border print:!border-gray-500 px-2 py-2 font-semibold">Phân loại & Hiệu</th>
+                  <th className="border border-border print:!border-gray-500 px-1.5 py-2 text-center font-semibold w-14">Size / Vải</th>
+                  <th className="border border-border print:!border-gray-500 px-1.5 py-2 text-center font-semibold w-14">Độ mới</th>
+                  <th className="border border-border print:!border-gray-500 px-2 py-2 text-right font-semibold w-24">Giá niêm yết</th>
+                  <th className="border border-border print:!border-gray-500 px-1.5 py-2 text-center font-semibold w-16">Hoa hồng</th>
+                  <th className="border border-border print:!border-gray-500 px-2 py-2 text-right font-semibold w-28">Dự kiến nhận</th>
                 </tr>
               </thead>
               <tbody>
                 {safeProducts.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="border border-gray-400 py-4 text-center text-gray-500 italic">
+                    <td colSpan={9} className="border border-border print:!border-gray-500 py-4 text-center text-muted italic">
                       Chưa có sản phẩm nào trong danh mục hợp đồng.
                     </td>
                   </tr>
@@ -411,32 +412,32 @@ export const UnifiedContractSheet: React.FC<UnifiedContractSheetProps> = ({
                       ? item.customerPayout
                       : (item.listedPrice || 0) * (1 - commRate / 100);
                     return (
-                      <tr key={item.id || idx} className="hover:bg-gray-50/50">
-                        <td className="border border-gray-400 px-2 py-2 text-center font-medium">
+                      <tr key={item.id || idx} className="hover:bg-surface-active">
+                        <td className="border border-border print:!border-gray-500 px-2 py-2 text-center font-medium text-muted">
                           {idx + 1}
                         </td>
-                        <td className="border border-gray-400 px-2.5 py-2 font-bold text-gray-900">
+                        <td className="border border-border print:!border-gray-500 px-2.5 py-2 font-bold text-ink">
                           {item.name}
                         </td>
-                        <td className="border border-gray-400 px-2 py-2 font-mono text-center text-xs">
+                        <td className="border border-border print:!border-gray-500 px-2 py-2 font-mono text-center text-xs text-brand-highlight print:!text-black">
                           {item.barcode || 'Chưa cấp'}
                         </td>
-                        <td className="border border-gray-400 px-2 py-2">
+                        <td className="border border-border print:!border-gray-500 px-2 py-2 text-text-primary">
                           {item.categoryName || 'Khác'} {item.brandName ? `· ${item.brandName}` : ''}
                         </td>
-                        <td className="border border-gray-400 px-1.5 py-2 text-center font-medium">
+                        <td className="border border-border print:!border-gray-500 px-1.5 py-2 text-center font-medium">
                           {item.size || '—'}{item.material ? ` · ${item.material}` : ''}
                         </td>
-                        <td className="border border-gray-400 px-1.5 py-2 text-center">
+                        <td className="border border-border print:!border-gray-500 px-1.5 py-2 text-center tabular-nums">
                           {item.conditionPercentage ? `${item.conditionPercentage}%` : '—'}
                         </td>
-                        <td className="border border-gray-400 px-2 py-2 text-right font-semibold">
+                        <td className="border border-border print:!border-gray-500 px-2 py-2 text-right font-semibold tabular-nums">
                           {formatVndPrice(item.listedPrice)}
                         </td>
-                        <td className="border border-gray-400 px-1.5 py-2 text-center text-gray-700">
+                        <td className="border border-border print:!border-gray-500 px-1.5 py-2 text-center tabular-nums text-text-secondary">
                           {commRate}%
                         </td>
-                        <td className="border border-gray-400 px-2 py-2 text-right font-bold text-gray-900">
+                        <td className="border border-border print:!border-gray-500 px-2 py-2 text-right font-bold tabular-nums text-brand-ink print:!text-black">
                           {formatVndPrice(payout)}
                         </td>
                       </tr>
@@ -445,15 +446,15 @@ export const UnifiedContractSheet: React.FC<UnifiedContractSheetProps> = ({
                 )}
 
                 {/* Dòng tổng kết */}
-                <tr className="bg-gray-100 font-extrabold text-gray-900">
-                  <td colSpan={6} className="border border-gray-400 px-2.5 py-2 text-right uppercase">
+                <tr className="bg-brand-pink-surface/60 print:!bg-gray-100 font-extrabold text-brand-ink print:!text-black">
+                  <td colSpan={6} className="border border-border print:!border-gray-500 px-2.5 py-2 text-right uppercase">
                     Tổng cộng ({totalQuantity} sản phẩm):
                   </td>
-                  <td className="border border-gray-400 px-2 py-2 text-right font-black">
+                  <td className="border border-border print:!border-gray-500 px-2 py-2 text-right font-black tabular-nums">
                     {formatVndPrice(totalListedPrice)}
                   </td>
-                  <td className="border border-gray-400 px-1.5 py-2 text-center text-gray-500">—</td>
-                  <td className="border border-gray-400 px-2 py-2 text-right font-black text-rose-800">
+                  <td className="border border-border print:!border-gray-500 px-1.5 py-2 text-center text-muted">—</td>
+                  <td className="border border-border print:!border-gray-500 px-2 py-2 text-right font-black tabular-nums text-brand-highlight print:!text-black">
                     {formatVndPrice(totalPayoutEst)}
                   </td>
                 </tr>
@@ -468,8 +469,8 @@ export const UnifiedContractSheet: React.FC<UnifiedContractSheetProps> = ({
             <h3 className="text-xs font-extrabold uppercase tracking-wide text-gray-900 mb-2">
               ĐIỀU KHOẢN VÀ THỎA THUẬN KÝ GỬI:
             </h3>
-            <div className="rounded-xl border border-gray-300 bg-gray-50/50 p-4 text-xs leading-relaxed text-gray-800 whitespace-pre-wrap">
-              {terms}
+            <div className="rounded-xl border border-gray-300 bg-gray-50/50 p-4 text-xs leading-relaxed text-gray-800">
+              <ContractTermsView value={terms} />
             </div>
           </div>
         )}
@@ -484,9 +485,9 @@ export const UnifiedContractSheet: React.FC<UnifiedContractSheetProps> = ({
           <div className="space-y-1">
             <p className="font-extrabold uppercase text-gray-900">ĐẠI DIỆN BÊN A (OCS)</p>
             <p className="text-[11px] text-gray-500 italic">(Ký, ghi rõ họ tên)</p>
-            <div className="h-28 flex flex-col items-center justify-center border border-dashed border-gray-200 rounded-xl bg-gray-50/40 p-2">
-              <span className="font-serif italic text-emerald-700 font-semibold text-xs">[Đã xác nhận điện tử]</span>
-              <span className="text-[10px] text-gray-500 mt-1">{organizationName || 'Hệ thống OCS'}</span>
+            <div className="h-28 flex flex-col items-center justify-center border border-dashed border-border rounded-xl bg-surface-dashboard/40 p-2">
+              <span className="font-serif italic text-state-success-strong print:!text-black font-semibold text-xs">[Đã xác nhận điện tử]</span>
+              <span className="text-[10px] text-muted mt-1">{organizationName || 'Hệ thống OCS'}</span>
             </div>
             <p className="font-bold text-gray-900 mt-1">{employeeName || 'Nhân viên tiếp nhận'}</p>
             {employeeTitle && <p className="text-[11px] text-gray-600">{employeeTitle}</p>}

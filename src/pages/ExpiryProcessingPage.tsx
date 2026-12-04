@@ -1,7 +1,9 @@
 ﻿import { useEffect, useState } from 'react';
 import { CalendarClock, Search, RefreshCw, X, FileText, Clock3, Handshake, CheckCircle2 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { useLinkedRecord } from '@/components/shop/customers/useLinkedRecord';
 import { expiryApi, type ExpiryProcessing } from '@/api/expiry';
-import { AlertBanner, Badge, Button, Card, Combobox, DatePicker, EmptyState, ErrorState, Input, PageHeaderCard, Pagination, SkeletonLoading, Table, TableDetailButton, type TableColumn } from '@/components/shared';
+import { AlertBanner, Badge, Button, Card, Combobox, DatePicker, EmptyState, ErrorState, Input, Modal, PageHeaderCard, Pagination, SkeletonLoading, Table, TableDetailButton, type TableColumn } from '@/components/shared';
 import { ShopSummaryStrip } from '@/components/shop/ShopSummaryStrip';
 import { ListFilterChips, type ListFilterChip } from '@/components/shop/ListFilterChips';
 import { ExpiryDetailsModal, ExpiryTypeBadge, expiryDate, expiryLabel, expiryError } from '@/components/shop/ExpiryDetailsModal';
@@ -15,6 +17,10 @@ const summaryCards = [
 ];
 const PAGE_SIZE = 10;
 export function ExpiryProcessingPage() {
+  const [params, setParams] = useSearchParams();
+  const linkedId = params.get('expiryId');
+  const linked = useLinkedRecord(linkedId, expiryApi.detail);
+  const closeLinked = () => setParams(current => { const next = new URLSearchParams(current); next.delete('expiryId'); return next; }, { replace: true });
   const [rows, setRows] = useState<ExpiryProcessing[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ExpiryProcessing | null>(null);
@@ -75,7 +81,7 @@ export function ExpiryProcessingPage() {
     { key: 'type', header: 'Hình thức', render: row => <ExpiryTypeBadge type={row.type} /> },
     { key: 'status', header: 'Trạng thái', render: row => <Badge variant={row.status === 'Completed' ? 'success' : 'warning'}>{expiryLabel(row)}</Badge> },
     { key: 'progress', header: 'Sản phẩm', render: row => <div><p className="font-semibold">{row.products.filter(p => p.status !== 'Expired').length}/{row.products.length} đã xử lý</p><p className="mt-1 text-xs text-muted">{row.products.filter(p => p.status === 'Expired').length} món còn chờ</p></div> },
-    { key: 'action', header: 'Thao tác', render: row => <TableDetailButton onClick={() => { setSelectedId(row.id); setDetail(row); }} /> },
+    { key: 'action', header: 'Thao tác', render: row => <TableDetailButton onClick={() => { if (linkedId) closeLinked(); setSelectedId(row.id); setDetail(row); }} /> },
   ];
   return <section className="space-y-5 text-ink">
     <PageHeaderCard icon={<CalendarClock size={24} aria-hidden="true" />} title="Xử lý hàng ký gửi hết hạn" description="Theo dõi hàng cần trả khách hoặc bàn giao quyên góp." />
@@ -107,6 +113,7 @@ export function ExpiryProcessingPage() {
       {loading ? <SkeletonLoading variant="table" columns={7} count={5} className="p-5" label="Đang tải danh sách hàng hết hạn..." /> : error ? <ErrorState title="Không thể tải danh sách" description={error} onRetry={() => setRefresh(x => x + 1)} /> : !rows.length ? <EmptyState className="border-0 !bg-white" title="Không có phiếu phù hợp" description="Thử thay đổi hoặc xóa bộ lọc." /> : <><p className="px-4 py-2 text-right text-xs text-muted sm:hidden">Vuốt ngang để xem bảng</p><Table className="rounded-none border-0 !bg-white" columns={columns} data={rows} rowKey="id" selectedRowKey={selectedId} selectionAppearance="accent" onRowClick={row => setSelectedId(row.id)} />{total > PAGE_SIZE && <div className="border-t border-border p-4"><Pagination page={page} totalPages={Math.ceil(total / PAGE_SIZE)} onPageChange={next => { setPage(next); setSelectedId(null); }} /></div>}</>}
     </Card>
     {detail && <ExpiryDetailsModal key={detail.id} item={detail} onClose={() => setDetail(null)} onUpdated={() => setRefresh(x => x + 1)} />}
+    {linkedId && (linked.record ? <ExpiryDetailsModal key={linkedId} item={linked.record} onClose={closeLinked} onUpdated={() => setRefresh(x => x + 1)} /> : <Modal open title="Chi tiết hàng hết hạn" onClose={closeLinked}>{linked.error ? <ErrorState title="Không thể mở phiếu" description={linked.error} onRetry={linked.retry} /> : <SkeletonLoading variant="cards" count={2} />}</Modal>)}
   </section>;
 }
 

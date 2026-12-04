@@ -4,7 +4,7 @@ import { AlertCircle, ArrowRight, Banknote, Check, CheckCircle2, Clock3, FileChe
 import { settlementsApi, type Payout, type PayoutHistory, type SettlementContract, type SettlementLine, type SettlementPreview } from '@/api/settlements';
 import { parseProblemDetails } from '@/api/auth';
 import { useAuth } from '@/context/AuthContext';
-import { AlertBanner, Badge, Button, Card, Combobox, Input, Modal, PageHeaderCard, Pagination, Skeleton, SkeletonLoading, Table, TableDetailButton, type BadgeVariant, type TableColumn } from '@/components/shared';
+import { AlertBanner, Badge, Button, Card, Combobox, Input, Modal, PageHeaderCard, Pagination, Skeleton, SkeletonLoading, Table, type BadgeVariant, type TableColumn } from '@/components/shared';
 import { DecimalMoneyInput, parseDecimalMoney, toDecimalMoneyInput } from '@/components/shop/ContractMoneyInput';
 
 const PAGE_SIZE = 10;
@@ -51,6 +51,15 @@ const errorText = (error: unknown) => {
 const sumLines = (lines: SettlementLine[], type: SettlementLine['type']) =>
   lines.filter(line => line.type === type).reduce((total, line) => total + line.amount, 0);
 
+const resolveScopeLabel = (lines: SettlementLine[]) => {
+  if (lines.length === 0) return 'Khoản gộp chưa tách chi tiết';
+  const hasSales = lines.some(l => l.type === 'SaleProceeds');
+  const hasComp = lines.some(l => l.type === 'Compensation');
+  if (hasComp && !hasSales) return 'Bồi thường sự cố';
+  if (hasComp && hasSales) return 'Tổng hợp đợt & sự cố';
+  return 'Quyết toán cuối đợt';
+};
+
 const resolveEligibilityKind = (c: SettlementContract) => {
   if (c.eligibilityKind) return c.eligibilityKind;
   if (c.contractStatus === 'Cancelled') return 'Cancelled';
@@ -68,17 +77,6 @@ const contractSortRank = (c: SettlementContract) => {
   if (kind === 'Blocked' && hasWaitingAmount) return 2;
   if (kind === 'Blocked') return 3;
   return 4;
-};
-
-const eligibilityBadge = (kind: string): { label: string; variant: BadgeVariant } => {
-  switch (kind) {
-    case 'ReadyFinal': return { label: 'Sẵn sàng quyết toán', variant: 'success' };
-    case 'ReadyInterim': return { label: 'Sẵn sàng chi bồi thường', variant: 'info' };
-    case 'OpenPayout': return { label: 'Đang có lệnh chi mở', variant: 'warning' };
-    case 'Blocked': return { label: 'Chưa đủ ĐK lập', variant: 'neutral' };
-    case 'Cancelled': return { label: 'Đã hủy', variant: 'danger' };
-    default: return { label: 'Không phát sinh chi (0 ₫)', variant: 'neutral' };
-  }
 };
 
 const resolveEligibilityFactors = (item: {
@@ -112,16 +110,19 @@ const resolveEligibilityFactors = (item: {
 
 function PayoutProof({ payoutId, uploadedUrl }: { payoutId?: string; uploadedUrl?: string }) {
   const [src, setSrc] = useState('');
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let objectUrl = '';
     let active = true;
+    setSrc('');
+    setFailed(false);
     const load = payoutId ? settlementsApi.readProof(payoutId) : uploadedUrl ? settlementsApi.readUploadedProof(uploadedUrl) : Promise.reject(new Error('Missing proof'));
-    void load.then(blob => { objectUrl = URL.createObjectURL(blob); if (active) setSrc(objectUrl); }).catch(() => setSrc(''));
+    void load.then(blob => { objectUrl = URL.createObjectURL(blob); if (active) setSrc(objectUrl); }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [payoutId, uploadedUrl]);
   return src
     ? <a href={src} target="_blank" rel="noreferrer"><img src={src} alt="Chứng từ giải ngân" className="max-h-64 rounded-card border border-border object-contain" /></a>
-    : <span className="text-xs text-muted">Đang tải chứng từ…</span>;
+    : <span className="text-xs text-muted">{failed ? 'Không tải được chứng từ giải ngân.' : 'Đang tải chứng từ…'}</span>;
 }
 
 function SettlementLines({ lines, emptyText = 'Chưa có khoản tiền đủ điều kiện quyết toán.' }: { lines: SettlementLine[]; emptyText?: string }) {
@@ -435,51 +436,100 @@ export function SettlementManagement() {
 
   const contractColumns: TableColumn<SettlementContract>[] = [
     {
-      key: 'contract',
-      header: 'Hợp đồng',
-      render: c => {
-        const expired = c.endsAt ? new Date(c.endsAt).getTime() <= Date.now() : false;
-        return (
-          <div>
-            <p className="font-bold text-brand-highlight">{c.contractNumber}</p>
-            <p className="mt-0.5 text-xs text-muted">
-              Hết hạn: {dateOnly(c.endsAt)} · <span className={expired ? 'font-semibold text-state-danger' : 'text-text-secondary'}>{expired ? 'Đã hết hạn' : 'Còn hạn'}</span>
-            </p>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              <Badge variant={contractStatusVariant[c.contractStatus] ?? 'neutral'}>{contractStatusLabel[c.contractStatus] ?? c.contractStatus}</Badge>
-              {(c.completedPayoutCount ?? 0) > 0 && (
-                <span className="text-[11px] font-medium text-muted">Đã chi {money(c.completedPayoutAmount ?? 0)} ({c.completedPayoutCount})</span>
-              )}
-            </div>
-          </div>
-        );
-      },
+      key: 'status',
+      header: 'Trạng thái',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center',
+      render: c => (
+        <Badge variant={contractStatusVariant[c.contractStatus] ?? 'neutral'}>
+          {contractStatusLabel[c.contractStatus] ?? c.contractStatus}
+        </Badge>
+      ),
     },
     {
       key: 'customer',
-      header: 'Khách hàng & TK nhận',
+      header: 'Khách hàng',
       render: c => (
-        <div>
-          <p className="font-semibold text-ink">{c.customerName || 'Khách ký gửi'}</p>
-          <p className="text-xs text-muted">{c.customerPhone || '—'}</p>
-          <p className="mt-0.5 text-xs text-text-secondary">
-            {c.bankCode && c.bankAccountNumber ? `${c.bankCode} · ${c.bankAccountNumber}` : <span className="text-state-warning-strong">Chưa đủ thông tin TK</span>}
+        <div className="max-w-[170px]">
+          <p className="truncate font-semibold text-ink" title={c.customerName || 'Khách ký gửi'}>
+            {c.customerName || 'Khách ký gửi'}
+          </p>
+          <p className="truncate text-xs text-muted" title={c.customerPhone || '—'}>
+            {c.customerPhone || '—'}
           </p>
         </div>
       ),
     },
     {
-      key: 'products',
-      header: 'Tiến độ sản phẩm',
+      key: 'bankAccount',
+      header: 'Tình trạng tài khoản',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center',
       render: c => (
-        <div className="text-xs space-y-0.5">
-          <p className="font-semibold text-ink">{c.soldProductCount}/{c.productCount} đã bán</p>
-          {(c.compensatedProductCount ?? 0) > 0 && <p className="text-brand-highlight">{c.compensatedProductCount} bồi thường sự cố</p>}
-          {(c.activeProductCount ?? 0) > 0
-            ? <p className="text-muted">{c.activeProductCount} đang bán / chờ xử lý</p>
-            : <p className="text-state-success-strong">{c.productCount > 0 ? '0 đang bán (đã xử lý hết)' : 'Chưa có sản phẩm'}</p>}
-        </div>
+        c.bankCode && c.bankAccountNumber ? (
+          <div className="mx-auto max-w-[170px] space-y-0.5 text-xs">
+            <p className="truncate font-semibold text-brand-ink" title={c.bankCode}>{c.bankCode}</p>
+            <p className="truncate font-mono text-ink" title={c.bankAccountNumber}>{c.bankAccountNumber}</p>
+            {c.bankAccountHolder && (
+              <p className="truncate text-[11px] text-muted" title={c.bankAccountHolder}>{c.bankAccountHolder}</p>
+            )}
+          </div>
+        ) : (
+          <Badge variant="warning">Thiếu tài khoản nhận</Badge>
+        )
       ),
+    },
+    {
+      key: 'sold',
+      header: 'Đã bán',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center',
+      render: c => (
+        <span className="font-semibold tabular-nums text-ink">
+          {c.soldProductCount}/{c.productCount}
+        </span>
+      ),
+    },
+    {
+      key: 'active',
+      header: 'Đang bán',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center',
+      render: c => (
+        <span className="font-semibold tabular-nums text-ink">
+          {c.activeProductCount ?? 0}
+        </span>
+      ),
+    },
+    {
+      key: 'progress',
+      header: 'Tiến độ',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center',
+      render: c => {
+        const activeCount = c.activeProductCount ?? 0;
+        if (c.productCount === 0) {
+          return <Badge variant="neutral">Chưa có sản phẩm</Badge>;
+        }
+        if (activeCount === 0) {
+          return (
+            <div>
+              <Badge variant="success">Đã xử lý hết</Badge>
+              {(c.compensatedProductCount ?? 0) > 0 && (
+                <p className="mt-0.5 text-[11px] text-brand-highlight">{c.compensatedProductCount} bồi thường</p>
+              )}
+            </div>
+          );
+        }
+        return (
+          <div>
+            <Badge variant="warning">Chờ xử lý</Badge>
+            {(c.compensatedProductCount ?? 0) > 0 && (
+              <p className="mt-0.5 text-[11px] text-brand-highlight">{c.compensatedProductCount} bồi thường</p>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: 'amounts',
@@ -497,7 +547,7 @@ export function SettlementManagement() {
         return (
           <div className="space-y-0.5 text-xs tabular-nums">
             {eligible > 0 && (
-              <p className="font-bold text-state-success-strong">Đủ ĐK: {money(eligible)}</p>
+              <p className="font-bold text-state-success-strong">Có thể chi: {money(eligible)}</p>
             )}
             {sales > 0 && kind !== 'ReadyFinal' && (
               <p className="text-text-secondary">Chờ cuối đợt: <strong className="text-ink">{money(sales)}</strong></p>
@@ -509,89 +559,29 @@ export function SettlementManagement() {
         );
       },
     },
-    {
-      key: 'eligibility',
-      header: 'Điều kiện quyết toán',
-      render: c => {
-        const kind = resolveEligibilityKind(c);
-        const badge = eligibilityBadge(kind);
-        const factors = resolveEligibilityFactors(c);
-        return (
-          <div className="space-y-1">
-            <Badge variant={badge.variant}>{badge.label}</Badge>
-            <ul className="space-y-0.5 text-xs text-text-secondary">
-              {factors.map(factor => (
-                <li key={factor} className="flex items-start gap-1.5">
-                  <span aria-hidden="true" className="text-muted">•</span>
-                  <span>{factor}</span>
-                </li>
-              ))}
-            </ul>
-            {c.openPayoutId && c.openPayoutNumber && (
-              <button
-                type="button"
-                onClick={event => { event.stopPropagation(); setView('payouts'); void openPayout(c.openPayoutId!); }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-brand-ink hover:underline"
-              >
-                Mở {c.openPayoutNumber} · {money(c.openPayoutAmount ?? 0)} <ArrowRight size={12} />
-              </button>
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      key: 'action',
-      header: 'Thao tác',
-      render: c => {
-        const kind = resolveEligibilityKind(c);
-        if (kind === 'ReadyFinal' || kind === 'ReadyInterim') {
-          return (
-            <Button size="sm" disabled={busy} onClick={event => { event.stopPropagation(); void openPreview(c.contractId); }}>
-              Lập lệnh chi
-            </Button>
-          );
-        }
-        if (c.openPayoutId) {
-          return (
-            <Button size="sm" variant="outline" disabled={busy} onClick={event => { event.stopPropagation(); setView('payouts'); void openPayout(c.openPayoutId!); }}>
-              Xử lý lệnh chi
-            </Button>
-          );
-        }
-        return (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={event => { event.stopPropagation(); void openPreview(c.contractId); }}>
-            Xem bảng kê
-          </Button>
-        );
-      },
-    },
   ];
 
   const payoutColumns: TableColumn<Payout>[] = [
     {
-      key: 'payoutNumber',
-      header: 'Mã lệnh chi',
-      render: p => {
-        const hasSales = p.lines.some(l => l.type === 'SaleProceeds');
-        const hasComp = p.lines.some(l => l.type === 'Compensation');
-        const scopeLabel = p.lines.length === 0 ? 'Khoản gộp (dữ liệu mẫu)' : hasComp && !hasSales ? 'Bồi thường sự cố' : hasComp && hasSales ? 'Tổng hợp đợt & sự cố' : 'Quyết toán cuối đợt';
-        return (
-          <div>
-            <p className="font-bold text-brand-highlight">{p.payoutNumber}</p>
-            <p className="mt-0.5 text-xs text-muted">{dateTime(p.createdAt)}</p>
-            <p className="mt-0.5 text-[11px] font-medium text-text-secondary">{scopeLabel}</p>
-          </div>
-        );
-      },
+      key: 'scope',
+      header: 'Phân loại',
+      render: p => (
+        <Badge variant="neutral">
+          {resolveScopeLabel(p.lines)}
+        </Badge>
+      ),
     },
     {
-      key: 'contract',
-      header: 'Hợp đồng & Khách hàng',
+      key: 'customer',
+      header: 'Khách hàng',
       render: p => (
-        <div>
-          <p className="font-semibold text-ink">{p.contractNumber}</p>
-          <p className="text-xs text-muted">{p.customerName || 'Khách ký gửi'} · {p.customerPhone || '—'}</p>
+        <div className="max-w-[170px]">
+          <p className="truncate font-semibold text-ink" title={p.customerName || 'Khách ký gửi'}>
+            {p.customerName || 'Khách ký gửi'}
+          </p>
+          <p className="truncate text-xs text-muted" title={p.customerPhone || '—'}>
+            {p.customerPhone || '—'}
+          </p>
         </div>
       ),
     },
@@ -600,9 +590,12 @@ export function SettlementManagement() {
       header: 'Tài khoản nhận',
       render: p => p.bankCode && p.bankAccountNumber
         ? (
-          <div className="text-xs">
-            <p className="font-semibold text-ink">{p.bankCode} · {p.bankAccountNumber}</p>
-            <p className="text-muted">{p.bankAccountHolder || '—'}</p>
+          <div className="max-w-[170px] space-y-0.5 text-xs">
+            <p className="truncate font-semibold text-brand-ink" title={p.bankCode}>{p.bankCode}</p>
+            <p className="truncate font-mono text-ink" title={p.bankAccountNumber}>{p.bankAccountNumber}</p>
+            {p.bankAccountHolder && (
+              <p className="truncate text-[11px] text-muted" title={p.bankAccountHolder}>{p.bankAccountHolder}</p>
+            )}
           </div>
         )
         : <Badge variant="warning">Chưa có tài khoản</Badge>,
@@ -638,11 +631,6 @@ export function SettlementManagement() {
       header: 'Trạng thái',
       render: p => <Badge variant={stateVariant[p.status]}>{stateLabel[p.status]}</Badge>,
     },
-    {
-      key: 'action',
-      header: 'Thao tác',
-      render: p => <TableDetailButton onClick={() => void openPayout(p.id)} />,
-    },
   ];
 
   const previewKind = preview ? (preview.eligibilityKind ?? (preview.blockReason ? 'Blocked' : preview.lines.length > 0 ? (preview.isCompensationOnly ? 'ReadyInterim' : 'ReadyFinal') : 'SettledOrEmpty')) : null;
@@ -662,7 +650,7 @@ export function SettlementManagement() {
 
       {/* Bảng thống kê 4 chỉ số tài chính & tiến độ lệnh chi */}
       <div className="space-y-3" aria-busy={loading}>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
           <button
             type="button"
             onClick={() => { setView('contracts'); setContractFilter('ready'); }}
@@ -676,7 +664,7 @@ export function SettlementManagement() {
                 </div>
                 <p className="mt-1.5 text-xl font-bold tabular-nums text-brand-ink">{money(summaryStats.readyAmount)}</p>
                 <p className="mt-0.5 text-[11px] font-medium text-ink tabular-nums">{summaryStats.readyCount} hợp đồng đủ điều kiện</p>
-                <p className="mt-0.5 text-[11px] text-muted tabular-nums">Bán: {money(summaryStats.readySales)} · BT: {money(summaryStats.readyComp)}</p>
+                <p className="mt-0.5 text-[11px] text-muted tabular-nums">Bán hàng: {money(summaryStats.readySales)} · Bồi thường: {money(summaryStats.readyComp)}</p>
               </>}
             </Card>
           </button>
@@ -694,7 +682,7 @@ export function SettlementManagement() {
                 </div>
                 <p className="mt-1.5 text-xl font-bold tabular-nums text-ink">{money(summaryStats.waitingSalesAmount + summaryStats.waitingCompAmount)}</p>
                 <p className="mt-0.5 text-[11px] font-medium text-ink tabular-nums">{summaryStats.waitingCount} hợp đồng đang chờ cuối đợt</p>
-                <p className="mt-0.5 text-[11px] text-muted tabular-nums">Bán: {money(summaryStats.waitingSalesAmount)} · BT: {money(summaryStats.waitingCompAmount)}</p>
+                <p className="mt-0.5 text-[11px] text-muted tabular-nums">Bán hàng: {money(summaryStats.waitingSalesAmount)} · Bồi thường: {money(summaryStats.waitingCompAmount)}</p>
               </>}
             </Card>
           </button>
@@ -712,7 +700,7 @@ export function SettlementManagement() {
                 </div>
                 <p className="mt-1.5 text-xl font-bold tabular-nums text-state-warning-strong">{money(summaryStats.activePayoutAmount)}</p>
                 <p className="mt-0.5 text-[11px] font-medium text-ink tabular-nums">{summaryStats.activePayoutCount} lệnh chi chưa hoàn tất</p>
-                <p className="mt-0.5 text-[11px] text-muted tabular-nums">Chờ duyệt: {summaryStats.pendingCount} · Chờ chuyển/XN: {summaryStats.approvedCount + summaryStats.transferredCount}</p>
+                <p className="mt-0.5 text-[11px] text-muted tabular-nums">Chờ duyệt: {summaryStats.pendingCount} · Chờ chuyển/xác nhận: {summaryStats.approvedCount + summaryStats.transferredCount}</p>
               </>}
             </Card>
           </button>
@@ -730,93 +718,168 @@ export function SettlementManagement() {
                 </div>
                 <p className="mt-1.5 text-xl font-bold tabular-nums text-state-success-strong">{money(summaryStats.completedAmount)}</p>
                 <p className="mt-0.5 text-[11px] font-medium text-ink tabular-nums">{summaryStats.completedCount} lệnh chi đã thanh toán</p>
-                <p className="mt-0.5 text-[11px] text-muted tabular-nums">{summaryStats.settledEmptyCount} HĐ không phát sinh dư nợ (0 ₫)</p>
+                <p className="mt-0.5 text-[11px] text-muted tabular-nums">{summaryStats.settledEmptyCount} hợp đồng không phát sinh dư nợ (0 ₫)</p>
               </>}
             </Card>
           </button>
         </div>
-
-        {/* Dải thống kê vòng đời lệnh chi */}
-        {!loading && (
-          <div className="flex flex-wrap items-center gap-2 rounded-card border border-border bg-white px-4 py-2.5 text-xs">
-            <span className="font-semibold text-text-secondary">Thống kê lệnh chi ({payouts.length}):</span>
-            {[
-              { id: 'all', label: 'Tất cả', count: payouts.length, amount: summaryStats.allPayoutAmount },
-              { id: 'Pending', label: 'Chờ duyệt', count: summaryStats.pendingCount, amount: summaryStats.pendingAmount },
-              { id: 'Approved', label: 'Đã duyệt · chờ chuyển', count: summaryStats.approvedCount, amount: summaryStats.approvedAmount },
-              { id: 'Transferred', label: 'Đã chuyển · chờ XN', count: summaryStats.transferredCount, amount: summaryStats.transferredAmount },
-              { id: 'Completed', label: 'Hoàn tất', count: summaryStats.completedCount, amount: summaryStats.completedAmount },
-              ...(summaryStats.rejectedCount > 0 ? [{ id: 'Rejected', label: 'Từ chối', count: summaryStats.rejectedCount, amount: summaryStats.rejectedAmount }] : []),
-            ].map(pill => {
-              const active = view === 'payouts' && payoutStatusFilter === pill.id;
-              return (
-                <button
-                  key={pill.id}
-                  type="button"
-                  onClick={() => { setView('payouts'); setPayoutStatusFilter(pill.id); }}
-                  className={'rounded-full border px-3 py-1 transition tabular-nums ' + (active ? 'border-brand-pink bg-brand-pink-surface font-bold text-brand-ink' : 'border-border bg-surface-subtle text-text-secondary hover:border-brand-highlight hover:text-ink')}
-                >
-                  {pill.label}: <strong>{pill.count}</strong> ({money(pill.amount)})
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
 
-      <Card
-        title={view === 'contracts' ? 'Hợp đồng & điều kiện quyết toán' : 'Danh sách lệnh chi'}
-        description={view === 'contracts'
-          ? 'Hợp đồng cần xử lý được đưa lên đầu bảng; mỗi dòng nêu rõ lý do đủ hay chưa đủ điều kiện lập lệnh chi.'
-          : 'Xem cấu phần bảng kê, sửa tài khoản/phí dịch vụ (khi chờ duyệt), duyệt lệnh chi và lưu chứng từ chuyển khoản.'}
-      >
-        <div className="mb-4 flex flex-wrap gap-1 border-b border-border" role="tablist" aria-label="Chức năng quyết toán">
-          <button type="button" role="tab" aria-selected={view === 'contracts'} onClick={() => setView('contracts')} className={'border-b-2 px-4 py-3 text-sm font-semibold ' + (view === 'contracts' ? 'border-brand-pink text-brand-ink' : 'border-transparent text-muted hover:text-brand-highlight')}>
-            Hợp đồng & lập quyết toán ({contracts.length})
+      {/* File Folder Tab Navigation (White & Pink Style) */}
+      <div>
+        <div className="flex items-end relative z-10 -mb-px" role="tablist" aria-label="Chức năng quyết toán">
+          {/* Tab 1: Hợp đồng & lập quyết toán */}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'contracts'}
+            onClick={() => setView('contracts')}
+            className={`group relative inline-flex items-center gap-2 px-5 sm:px-7 focus:outline-none select-none shrink-0 cursor-pointer transition-all ${
+              view === 'contracts'
+                ? 'h-12 z-20 text-brand-ink font-bold'
+                : 'h-11 z-10 text-brand-highlight font-medium hover:text-brand-ink'
+            }`}
+          >
+            {/* Background Shape */}
+            <div
+              className={`absolute inset-0 rounded-tl-2xl transition-colors ${
+                view === 'contracts'
+                  ? 'bg-white border-t border-l border-brand-lavender/40'
+                  : 'bg-brand-pink-light group-hover:bg-[#F6DEE5]'
+              }`}
+            >
+              {/* Right S-curve Wing */}
+              <div className="absolute top-0 right-[-27px] h-full w-7 pointer-events-none z-30">
+                <svg className="w-full h-full overflow-visible" viewBox="0 0 28 48" preserveAspectRatio="none" fill="none">
+                  <path
+                    d="M 0,0 C 12,0 16,14 20,26 C 24,38 25,48 28,48 L 0,48 Z"
+                    fill={view === 'contracts' ? '#ffffff' : '#F9E9EE'}
+                    className={view === 'contracts' ? '' : 'group-hover:fill-[#F6DEE5] transition-colors'}
+                  />
+                  {view === 'contracts' && (
+                    <path
+                      d="M 0,0.5 C 12,0.5 16,14 20,26 C 24,38 25,47.5 28,47.5"
+                      stroke="#C7B9E2"
+                      strokeOpacity="0.4"
+                      strokeWidth="1"
+                      strokeLinecap="round"
+                      fill="none"
+                    />
+                  )}
+                </svg>
+              </div>
+              {/* Active Bottom Bridge to Card */}
+              {view === 'contracts' && (
+                <div className="absolute -bottom-[2px] left-[1px] right-[-27px] h-[3px] bg-white z-20 pointer-events-none" />
+              )}
+            </div>
+
+            {/* Label */}
+            <span className="relative z-30 flex items-center text-xs sm:text-sm">
+              <span>Hợp đồng & lập quyết toán</span>
+            </span>
           </button>
-          <button type="button" role="tab" aria-selected={view === 'payouts'} onClick={() => setView('payouts')} className={'border-b-2 px-4 py-3 text-sm font-semibold ' + (view === 'payouts' ? 'border-brand-pink text-brand-ink' : 'border-transparent text-muted hover:text-brand-highlight')}>
-            Danh sách lệnh chi ({payouts.length})
+
+          {/* Gap between base buttons */}
+          <div className="w-7 sm:w-8 shrink-0" />
+
+          {/* Tab 2: Danh sách lệnh chi */}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'payouts'}
+            onClick={() => setView('payouts')}
+            className={`group relative inline-flex items-center gap-2 px-5 sm:px-7 focus:outline-none select-none shrink-0 cursor-pointer transition-all ${
+              view === 'payouts'
+                ? 'h-12 z-20 text-brand-ink font-bold'
+                : 'h-11 z-10 text-brand-highlight font-medium hover:text-brand-ink'
+            }`}
+          >
+            {/* Background Shape */}
+            {view === 'payouts' ? (
+              <div className="absolute inset-0 bg-white border-t border-brand-lavender/40">
+                {/* Left Concave Wing */}
+                <div className="absolute top-0 left-[-23px] h-full w-6 pointer-events-none z-30">
+                  <svg className="w-full h-full overflow-visible" viewBox="0 0 24 48" preserveAspectRatio="none" fill="none">
+                    <path d="M 24,0 C 14,0 10,14 6,26 C 2,38 1,48 0,48 L 24,48 Z" fill="#ffffff" />
+                    <path
+                      d="M 0,47.5 C 1,47.5 2,38 6,26 C 10,14 14,0.5 24,0.5"
+                      stroke="#C7B9E2"
+                      strokeOpacity="0.4"
+                      strokeWidth="1"
+                      strokeLinecap="round"
+                      fill="none"
+                    />
+                  </svg>
+                </div>
+                {/* Right S-curve Wing */}
+                <div className="absolute top-0 right-[-27px] h-full w-7 pointer-events-none z-30">
+                  <svg className="w-full h-full overflow-visible" viewBox="0 0 28 48" preserveAspectRatio="none" fill="none">
+                    <path d="M 0,0 C 12,0 16,14 20,26 C 24,38 25,48 28,48 L 0,48 Z" fill="#ffffff" />
+                    <path
+                      d="M 0,0.5 C 12,0.5 16,14 20,26 C 24,38 25,47.5 28,47.5"
+                      stroke="#C7B9E2"
+                      strokeOpacity="0.4"
+                      strokeWidth="1"
+                      strokeLinecap="round"
+                      fill="none"
+                    />
+                  </svg>
+                </div>
+                {/* Active Bottom Bridge to Card */}
+                <div className="absolute -bottom-[2px] left-[-23px] right-[-27px] h-[3px] bg-white z-20 pointer-events-none" />
+              </div>
+            ) : (
+              <div className="absolute inset-0 rounded-tl-2xl bg-brand-pink-light group-hover:bg-[#F6DEE5] transition-colors">
+                {/* Right S-curve Wing */}
+                <div className="absolute top-0 right-[-27px] h-full w-7 pointer-events-none">
+                  <svg className="w-full h-full" viewBox="0 0 28 48" preserveAspectRatio="none" fill="none">
+                    <path
+                      d="M 0,0 C 12,0 16,14 20,26 C 24,38 25,48 28,48 L 0,48 Z"
+                      fill="#F9E9EE"
+                      className="group-hover:fill-[#F6DEE5] transition-colors"
+                    />
+                  </svg>
+                </div>
+              </div>
+            )}
+
+            {/* Label */}
+            <span className="relative z-30 flex items-center text-xs sm:text-sm">
+              <span>Danh sách lệnh chi</span>
+            </span>
           </button>
         </div>
 
+        <Card
+          className={`!bg-white ${view === 'contracts' ? '!rounded-tl-none' : ''}`}
+        >
+
         {view === 'contracts' ? (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              {[
-                { value: 'all', label: `Tất cả (${contracts.length})` },
-                { value: 'ready', label: `Sẵn sàng lập (${summaryStats.readyCount})` },
-                { value: 'openPayout', label: `Đang có lệnh chi (${summaryStats.openPayoutContractsCount})` },
-                { value: 'waiting', label: `Có tiền chờ cuối đợt (${summaryStats.waitingCount})` },
-                { value: 'empty', label: `0 ₫ / Đã xong (${summaryStats.settledEmptyCount})` },
-              ].map(tab => (
-                <button
-                  key={tab.value}
-                  type="button"
-                  onClick={() => setContractFilter(tab.value)}
-                  className={'rounded-full border px-3 py-1 text-xs transition ' + (contractFilter === tab.value ? 'border-brand-pink bg-brand-pink-surface font-bold text-brand-ink' : 'border-border bg-white text-text-secondary hover:border-brand-highlight')}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-[1fr_250px]">
+            <div className="grid gap-3 sm:grid-cols-[1fr_280px]">
               <Input aria-label="Tìm hợp đồng quyết toán" placeholder="Tìm mã hợp đồng, khách hàng, SĐT, mã lệnh chi…" value={contractQuery} onChange={e => setContractQuery(e.target.value)} startAdornment={<Search size={17} />} />
               <Combobox
-                ariaLabel="Lọc hợp đồng"
+                ariaLabel="Trạng thái hợp đồng"
                 value={contractFilter}
                 onChange={setContractFilter}
                 options={[
-                  { value: 'all', label: 'Tất cả hợp đồng (ưu tiên cần xử lý)' },
-                  { value: 'ready', label: 'Sẵn sàng lập lệnh chi' },
-                  { value: 'openPayout', label: 'Đang có lệnh chi mở' },
-                  { value: 'waiting', label: 'Có doanh thu/BT chờ cuối đợt' },
-                  { value: 'empty', label: 'Không phát sinh chi (0 ₫)' },
+                  { value: 'all', label: 'Tất cả' },
+                  { value: 'ready', label: 'Sẵn sàng lập' },
+                  { value: 'openPayout', label: 'Đang có lệnh chi' },
+                  { value: 'waiting', label: 'Có tiền chờ cuối đợt' },
+                  { value: 'empty', label: '0 ₫ / Đã xong' },
                 ]}
               />
             </div>
 
-            {loading ? <SkeletonLoading variant="table" columns={6} count={4} label="Đang tải hợp đồng quyết toán..." /> : (
+            <div className="flex items-center justify-between px-0.5 text-xs text-text-secondary">
+              <span>
+                Tổng số: <strong className="font-bold tabular-nums text-brand-ink">{filteredContracts.length}</strong> hợp đồng
+              </span>
+            </div>
+
+            {loading ? <SkeletonLoading variant="table" columns={7} count={4} label="Đang tải hợp đồng quyết toán..." /> : (
               <>
                 <Table
                   className="!bg-white"
@@ -831,7 +894,7 @@ export function SettlementManagement() {
                 {filteredContracts.length > 0 && (
                   <div className="grid grid-cols-2 gap-3 rounded-card border border-border bg-surface-subtle p-3.5 text-xs sm:grid-cols-5">
                     <div><span className="text-muted">Hợp đồng đang lọc</span><p className="mt-0.5 font-bold tabular-nums text-ink">{filteredContracts.length} HĐ</p></div>
-                    <div><span className="text-muted">Đủ ĐK lập ngay</span><p className="mt-0.5 font-bold tabular-nums text-state-success-strong">{money(contractTotals.eligible)}</p></div>
+                    <div><span className="text-muted">Đủ điều kiện lập ngay</span><p className="mt-0.5 font-bold tabular-nums text-state-success-strong">{money(contractTotals.eligible)}</p></div>
                     <div><span className="text-muted">Doanh thu chờ cuối đợt</span><p className="mt-0.5 font-bold tabular-nums text-ink">{money(contractTotals.waitingSales)}</p></div>
                     <div><span className="text-muted">Đang nằm trong lệnh mở</span><p className="mt-0.5 font-bold tabular-nums text-brand-highlight">{money(contractTotals.openPayout)}</p></div>
                     <div><span className="text-muted">Đã hoàn tất trước đó</span><p className="mt-0.5 font-bold tabular-nums text-brand-ink">{money(contractTotals.completedAmount)}</p></div>
@@ -842,25 +905,30 @@ export function SettlementManagement() {
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-[1fr_250px]">
+            <div className="grid gap-3 sm:grid-cols-[1fr_280px]">
               <Input aria-label="Tìm lệnh chi" placeholder="Mã lệnh chi, hợp đồng, khách hàng, SĐT…" value={payoutQuery} onChange={e => setPayoutQuery(e.target.value)} startAdornment={<Search size={17} />} />
               <Combobox
                 ariaLabel="Trạng thái lệnh chi"
                 value={payoutStatusFilter}
                 onChange={setPayoutStatusFilter}
                 options={[
-                  { value: 'all', label: 'Tất cả trạng thái' },
-                  { value: 'active', label: 'Tất cả lệnh đang xử lý' },
-                  { value: 'Pending', label: 'Chờ duyệt chi' },
-                  { value: 'inFlight', label: 'Chờ chuyển / Chờ khách XN' },
+                  { value: 'all', label: 'Tất cả' },
+                  { value: 'active', label: 'Đang xử lý' },
+                  { value: 'Pending', label: 'Chờ duyệt' },
                   { value: 'Approved', label: 'Đã duyệt · chờ chuyển' },
-                  { value: 'Transferred', label: 'Đã chuyển · chờ XN' },
-                  { value: 'Completed', label: 'Đã hoàn tất' },
-                  { value: 'Rejected', label: 'Đã từ chối' },
+                  { value: 'Transferred', label: 'Đã chuyển · chờ xác nhận' },
+                  { value: 'Completed', label: 'Hoàn tất' },
+                  ...(summaryStats.rejectedCount > 0 ? [{ value: 'Rejected', label: 'Từ chối' }] : []),
                 ]}
               />
             </div>
-            {loading ? <SkeletonLoading variant="table" columns={7} count={4} label="Đang tải danh sách lệnh chi..." /> : (
+
+            <div className="flex items-center justify-between px-0.5 text-xs text-text-secondary">
+              <span>
+                Tổng số: <strong className="font-bold tabular-nums text-brand-ink">{filteredPayouts.length}</strong> lệnh chi
+              </span>
+            </div>
+            {loading ? <SkeletonLoading variant="table" columns={6} count={4} label="Đang tải danh sách lệnh chi..." /> : (
               <>
                 <Table
                   className="!bg-white"
@@ -888,6 +956,7 @@ export function SettlementManagement() {
           </div>
         )}
       </Card>
+      </div>
 
       <Modal
         open={!!preview}
@@ -1040,9 +1109,29 @@ export function SettlementManagement() {
         {selected && (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm text-muted">{selected.customerName || 'Khách ký gửi'} · Lập {dateTime(selected.createdAt)}</span>
+              <span className="text-sm font-semibold text-ink">{selected.customerName || 'Khách ký gửi'} ({selected.customerPhone || '—'})</span>
               <Badge variant={stateVariant[selected.status]}>{stateLabel[selected.status]}</Badge>
             </div>
+
+            <div className="rounded-card border border-border bg-surface-subtle p-3.5 text-xs text-text-secondary sm:grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+              <div>
+                <span className="text-muted">Mã lệnh chi:</span>
+                <p className="mt-0.5 font-bold text-brand-highlight">{selected.payoutNumber}</p>
+              </div>
+              <div>
+                <span className="text-muted">Ngày lập:</span>
+                <p className="mt-0.5 font-semibold text-ink">{dateTime(selected.createdAt)}</p>
+              </div>
+              <div>
+                <span className="text-muted">Phân loại:</span>
+                <p className="mt-0.5 font-semibold text-ink">{resolveScopeLabel(selected.lines)}</p>
+              </div>
+              <div>
+                <span className="text-muted">Hợp đồng:</span>
+                <p className="mt-0.5 font-semibold text-ink">{selected.contractNumber}</p>
+              </div>
+            </div>
+
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="space-y-1 rounded-card border border-border bg-surface-subtle p-4 text-sm text-ink">
                 <h3 className="mb-2 font-bold">Tài khoản nhận</h3>

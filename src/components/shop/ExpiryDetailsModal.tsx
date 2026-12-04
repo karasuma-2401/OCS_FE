@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from 'react';
-import { Barcode, Printer } from 'lucide-react';
+import { Barcode, ChevronDown, HeartHandshake, History, Printer } from 'lucide-react';
 import { expiryApi, type DonationReceipt, type ExpiryProcessing, type ExpiryProduct } from '@/api/expiry';
 import { useAuth } from '@/context/AuthContext';
 import { AlertBanner, Badge, Button, Combobox, ErrorState, Input, Modal, SkeletonLoading, Table, type TableColumn } from '@/components/shared';
@@ -65,6 +65,7 @@ export function ExpiryDetailsModal({ item, onClose, onUpdated }: { item: ExpiryP
     return () => { active = false; };
   }, [item.id, mode, receiptRetry]);
   const pending = detail.products.filter(p => p.status === 'Expired');
+  const handoverNotes = detail.products.filter(p => p.evidence || p.note);
   const donate = detail.type === 'Donate';
   const canHandOver = pending.length > 0 && detail.status !== 'Completed' && can(donate ? 'expiry.donate' : 'expiry.return');
   const canUnclaimed = !donate && detail.status === 'Pending' && pending.length > 0 && can('expiry.mark-unclaimed') && (hasRole('Admin') || hasRole('Manager'));
@@ -104,9 +105,9 @@ export function ExpiryDetailsModal({ item, onClose, onUpdated }: { item: ExpiryP
   ];
   const handoverValid = chosenProducts.length > 0 && (!donate || Boolean(organization.trim() && evidence.trim()));
   const subtitle = mode === 'handover' ? (confirming ? 'Kiểm tra trước khi xác nhận bàn giao' : donate ? 'Chọn sản phẩm đã bàn giao cho tổ chức nhận' : 'Chọn sản phẩm đã trả cho khách') : mode === 'unclaimed' ? 'Chuyển hàng khách không nhận sang quyên góp' : mode === 'receipts' ? 'Các lần bàn giao quyên góp' : mode === 'print' ? 'Biên nhận bàn giao' : 'Thông tin khách hàng và sản phẩm hết hạn';
-  return <Modal open onClose={onClose} disabled={busy} className="!w-[calc(100vw-2rem)] !max-w-[960px]" contentClassName="!bg-white" title={`Hợp đồng ${detail.contractNumber}`} description={subtitle} footer={loading || loadError ? undefined : <div className="flex flex-wrap items-center justify-between gap-3">
-    <Button variant="outline" disabled={busy} onClick={() => mode === 'details' ? onClose() : switchMode(mode === 'print' ? 'receipts' : 'details')}>{mode === 'details' ? 'Đóng' : 'Quay lại'}</Button>
-    <div className="flex flex-wrap gap-2">
+  return <Modal open onClose={onClose} disabled={busy} className="!w-[calc(100vw-2rem)] !max-w-[960px]" contentClassName="!bg-white" title={`Hợp đồng ${detail.contractNumber}`} description={subtitle} footer={loading || loadError ? undefined : <div className="flex w-full flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <Button variant="outline" className="w-full sm:w-auto" disabled={busy} onClick={() => mode === 'details' ? onClose() : switchMode(mode === 'print' ? 'receipts' : 'details')}>{mode === 'details' ? 'Đóng' : 'Quay lại'}</Button>
+    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
       {mode === 'details' && <>{donate && <Button variant="outline" onClick={() => switchMode('receipts')}>Biên nhận</Button>}{canHandOver && <Button onClick={startHandover}>{donate ? 'Bàn giao quyên góp' : 'Trả hàng cho khách'}</Button>}</>}
       {(mode === 'handover' || mode === 'unclaimed') && (confirming ? <><Button variant="outline" disabled={busy} onClick={() => setConfirming(false)}>Chỉnh lại</Button><Button loading={busy} onClick={() => void submit()}>{mode === 'unclaimed' ? 'Duyệt chuyển quyên góp' : donate ? 'Xác nhận đã bàn giao' : 'Xác nhận đã trả khách'}</Button></> : <Button disabled={mode === 'unclaimed' ? !unclaimedValid || !deadlineReached : !handoverValid} onClick={() => { setError(''); setConfirming(true); }}>Kiểm tra và xác nhận</Button>)}
       {mode === 'print' && <Button startIcon={<Printer size={16} />} onClick={() => window.print()}>In biên nhận</Button>}
@@ -120,8 +121,33 @@ export function ExpiryDetailsModal({ item, onClose, onUpdated }: { item: ExpiryP
         <dl className="grid gap-3 text-sm sm:grid-cols-3">{[['Ngày hết hạn', expiryDate(detail.endsAt)], [donate ? 'Hướng xử lý' : 'Hạn khách nhận hàng', donate ? 'Quyên góp' : expiryDate(detail.collectionDeadline)], ['Tiến độ', `${detail.products.length - pending.length}/${detail.products.length} món đã xử lý`]].map(([label, value]) => <div key={label} className="rounded-xl border border-border bg-white p-4"><dt className="text-xs text-muted">{label}</dt><dd className="mt-1 font-semibold text-ink">{value}</dd></div>)}</dl>
         <section><h3 className="mb-3 font-bold text-brand-ink">Sản phẩm ({detail.products.length})</h3><Table className="!bg-white [&_th]:!px-3 [&_td]:!px-3" columns={productColumns} data={detail.products} rowKey="id" /></section>
         {canHandOver && <p className="text-sm text-muted">{pending.length} món đang chờ. Chọn “{donate ? 'Bàn giao quyên góp' : 'Trả hàng cho khách'}” để ghi nhận lần bàn giao này.</p>}
-        {canUnclaimed && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"><div><h3 className="text-sm font-semibold">Khách không đến nhận?</h3><p className="mt-1 text-xs text-muted">{deadlineReached ? 'Có thể đề nghị chuyển các món còn lại sang quyên góp.' : detail.collectionDeadline ? `Có thể xem xét từ ${expiryDate(detail.collectionDeadline)}.` : 'Chưa có hạn nhận hàng để duyệt chuyển quyên góp.'}</p></div><Button size="sm" variant="outline" disabled={!deadlineReached} onClick={() => { setBasis(''); setReason(''); switchMode('unclaimed'); }}>Xem xét quyên góp</Button></div>}
-        {detail.products.some(p => p.evidence || p.note) && <details className="border-t border-border pt-3"><summary className="cursor-pointer text-sm font-semibold text-text-secondary">Ghi chú các lần bàn giao</summary><div className="mt-3 space-y-3">{detail.products.filter(p => p.evidence || p.note).map(p => <dl key={p.id} className="rounded-xl border border-border p-3 text-sm"><dt className="font-semibold">{p.name} · {p.barcode}</dt>{p.evidence && <dd className="mt-1">Bằng chứng: {p.evidence}</dd>}{p.note && <dd className="mt-1">Ghi chú: {p.note}</dd>}</dl>)}</div></details>}
+        {handoverNotes.length > 0 && <details className="group rounded-xl border border-border bg-white">
+          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl p-4 outline-none focus-visible:ring-2 focus-visible:ring-brand-pink/40 [&::-webkit-details-marker]:hidden">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-dashboard text-muted"><History size={18} aria-hidden="true" /></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-ink">Ghi chú các lần bàn giao</span><span className="mt-0.5 block text-xs text-muted">{handoverNotes.length} sản phẩm có ghi nhận bàn giao</span></span>
+            <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-muted transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="space-y-3 border-t border-border p-3 sm:p-4">{handoverNotes.map(p => <article key={p.id} className="rounded-lg border border-border bg-surface-dashboard/40 p-3 sm:p-4">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0"><h4 className="break-words text-sm font-semibold text-ink">{p.name}</h4><p className="mt-1 break-all font-mono text-xs text-muted">{p.barcode}</p></div>
+              {p.handledAt && <p className="shrink-0 text-xs text-muted">{timestamp(p.handledAt)}</p>}
+            </div>
+            <dl className="mt-3 space-y-2 border-t border-border pt-3 text-sm">
+              {p.evidence && <div className="grid gap-1 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-3"><dt className="text-xs font-medium text-muted sm:pt-0.5">Bằng chứng</dt><dd className="whitespace-pre-wrap break-words text-ink">{p.evidence}</dd></div>}
+              {p.note && <div className="grid gap-1 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-3"><dt className="text-xs font-medium text-muted sm:pt-0.5">Ghi chú</dt><dd className="whitespace-pre-wrap break-words text-ink">{p.note}</dd></div>}
+            </dl>
+          </article>)}</div>
+        </details>}
+        {canUnclaimed && <section className="rounded-xl border border-brand-lavender/40 bg-brand-pink-surface/60 p-4">
+          <div className="flex items-start gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-brand-highlight"><HeartHandshake size={18} aria-hidden="true" /></span>
+            <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold text-ink">Khách không đến nhận?</h3><p className="mt-1 text-sm leading-relaxed text-muted">{deadlineReached ? `Có thể xem xét chuyển ${pending.length} món còn lại sang quyên góp.` : detail.collectionDeadline ? `Có thể xem xét từ ${expiryDate(detail.collectionDeadline)}.` : 'Chưa có hạn nhận hàng để duyệt chuyển quyên góp.'}</p></div>
+          </div>
+          <div className="mt-3 flex flex-col gap-3 border-t border-brand-lavender/30 pt-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs leading-relaxed text-muted">Cần ghi rõ lý do và căn cứ trước khi duyệt chuyển.</p>
+            <Button size="sm" variant="outline" className="w-full shrink-0 sm:w-auto" disabled={!deadlineReached} onClick={() => { setBasis(''); setReason(''); switchMode('unclaimed'); }}>Xem xét quyên góp</Button>
+          </div>
+        </section>}
       </>}
       {mode === 'handover' && <fieldset disabled={busy} className="min-w-0 space-y-4">
         <AlertBanner variant="info" message={confirming ? `Bạn sắp ghi nhận ${chosenProducts.length} món đã ${donate ? 'bàn giao quyên góp' : 'trả cho khách'}. Chỉ xác nhận sau khi giao hàng thực tế.` : 'Chọn các món đã giao trong bảng. Có thể xử lý một phần và tiếp tục các món còn lại vào lần sau.'} />

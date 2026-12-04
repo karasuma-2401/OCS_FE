@@ -7,7 +7,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Check,
   ChevronRight,
@@ -100,13 +100,18 @@ function ProductThumb({
 export function InventoryManagement() {
   const { hasPermission } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const requestedQuery = params.get("q")?.trim() ?? "";
+  const requestedProductId = params.get("productId");
+  const requestedStatus = saleStatuses.find(value => value === params.get("status")) ?? "";
+  const requestedLocation = params.get("unassigned") === "true" ? UNASSIGNED_LOCATION_VALUE : "";
   const toast = useToast();
 
   // Bộ lọc & phân trang
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
-  const [locationFilter, setLocationFilter] = useState("");
+  const [search, setSearch] = useState(requestedQuery);
+  const [query, setQuery] = useState(requestedQuery);
+  const [status, setStatus] = useState<string>(requestedStatus);
+  const [locationFilter, setLocationFilter] = useState(requestedLocation);
   const [sourceType, setSourceType] = useState("");
   const [sort, setSort] = useState("newest");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
@@ -116,8 +121,8 @@ export function InventoryManagement() {
   const [data, setData] = useState<PagedResponse<InventoryProduct> | null>(null);
   const [summary, setSummary] = useState<InventorySummary | null>(null);
   const [locations, setLocations] = useState<InventoryLocation[]>([]);
-  const [highlightedId, setHighlightedId] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(requestedProductId);
+  const [selectedId, setSelectedId] = useState<string | null>(requestedProductId);
   const [detail, setDetail] = useState<InventoryDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [summaryLoading, setSummaryLoading] = useState(true);
@@ -178,6 +183,18 @@ export function InventoryManagement() {
   const canEditLocation = hasPermission("products.location.update");
   const canOffer = hasPermission("products.offer");
   const canManageLocations = hasPermission("products.locations.manage");
+
+  useEffect(() => {
+    setSearch(requestedQuery);
+    setQuery(requestedQuery);
+    setPage(1);
+    setStatus(requestedStatus);
+    setLocationFilter(requestedLocation);
+    setSourceType("");
+    setHighlightedId(requestedProductId);
+    setSelectedId(requestedProductId);
+    autoSelectBarcodeRef.current = requestedProductId ? null : requestedQuery || null;
+  }, [requestedQuery, requestedProductId, requestedStatus, requestedLocation]);
 
   const hasFilters = Boolean(
     query || status || locationFilter || sourceType,
