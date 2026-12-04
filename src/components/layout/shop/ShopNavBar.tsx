@@ -14,6 +14,7 @@ import {
   Handshake,
   Home,
   LogOut,
+  LayoutDashboard,
   Settings,
   ShoppingBag,
   ShoppingCart,
@@ -55,6 +56,7 @@ export interface ShopNavBarProps {
 }
 
 const navigation: ShopNavItem[] = [
+  { id: "dashboard", label: "Tổng Quan", href: screenPaths.dashboard },
   { id: "pos", label: "POS Bán Hàng", href: screenPaths.pos },
   { id: "inventory", label: "Quản Lý Kho", href: screenPaths.inventory },
   { id: "expiry", label: "Xử Lý Hàng Hết Hạn", href: screenPaths.expiry },
@@ -82,6 +84,7 @@ const navigation: ShopNavItem[] = [
 ];
 
 const navigationIcons: Record<ShopNavId, LucideIcon> = {
+  dashboard: LayoutDashboard,
   pos: ShoppingCart,
   inventory: Boxes,
   expiry: CalendarClock,
