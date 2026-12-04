@@ -52,7 +52,7 @@ const sumLines = (lines: SettlementLine[], type: SettlementLine['type']) =>
   lines.filter(line => line.type === type).reduce((total, line) => total + line.amount, 0);
 
 const resolveScopeLabel = (lines: SettlementLine[]) => {
-  if (lines.length === 0) return 'Khoản gộp (dữ liệu mẫu)';
+  if (lines.length === 0) return 'Khoản gộp chưa tách chi tiết';
   const hasSales = lines.some(l => l.type === 'SaleProceeds');
   const hasComp = lines.some(l => l.type === 'Compensation');
   if (hasComp && !hasSales) return 'Bồi thường sự cố';
@@ -110,16 +110,19 @@ const resolveEligibilityFactors = (item: {
 
 function PayoutProof({ payoutId, uploadedUrl }: { payoutId?: string; uploadedUrl?: string }) {
   const [src, setSrc] = useState('');
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let objectUrl = '';
     let active = true;
+    setSrc('');
+    setFailed(false);
     const load = payoutId ? settlementsApi.readProof(payoutId) : uploadedUrl ? settlementsApi.readUploadedProof(uploadedUrl) : Promise.reject(new Error('Missing proof'));
-    void load.then(blob => { objectUrl = URL.createObjectURL(blob); if (active) setSrc(objectUrl); }).catch(() => setSrc(''));
+    void load.then(blob => { objectUrl = URL.createObjectURL(blob); if (active) setSrc(objectUrl); }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [payoutId, uploadedUrl]);
   return src
     ? <a href={src} target="_blank" rel="noreferrer"><img src={src} alt="Chứng từ giải ngân" className="max-h-64 rounded-card border border-border object-contain" /></a>
-    : <span className="text-xs text-muted">Đang tải chứng từ…</span>;
+    : <span className="text-xs text-muted">{failed ? 'Không tải được chứng từ giải ngân.' : 'Đang tải chứng từ…'}</span>;
 }
 
 function SettlementLines({ lines, emptyText = 'Chưa có khoản tiền đủ điều kiện quyết toán.' }: { lines: SettlementLine[]; emptyText?: string }) {
@@ -472,7 +475,7 @@ export function SettlementManagement() {
             )}
           </div>
         ) : (
-          <Badge variant="warning">Chưa đủ thông tin TK</Badge>
+          <Badge variant="warning">Thiếu tài khoản nhận</Badge>
         )
       ),
     },
@@ -506,7 +509,7 @@ export function SettlementManagement() {
       render: c => {
         const activeCount = c.activeProductCount ?? 0;
         if (c.productCount === 0) {
-          return <Badge variant="neutral">Chưa có SP</Badge>;
+          return <Badge variant="neutral">Chưa có sản phẩm</Badge>;
         }
         if (activeCount === 0) {
           return (
@@ -544,7 +547,7 @@ export function SettlementManagement() {
         return (
           <div className="space-y-0.5 text-xs tabular-nums">
             {eligible > 0 && (
-              <p className="font-bold text-state-success-strong">Đủ ĐK: {money(eligible)}</p>
+              <p className="font-bold text-state-success-strong">Có thể chi: {money(eligible)}</p>
             )}
             {sales > 0 && kind !== 'ReadyFinal' && (
               <p className="text-text-secondary">Chờ cuối đợt: <strong className="text-ink">{money(sales)}</strong></p>
@@ -647,7 +650,7 @@ export function SettlementManagement() {
 
       {/* Bảng thống kê 4 chỉ số tài chính & tiến độ lệnh chi */}
       <div className="space-y-3" aria-busy={loading}>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
           <button
             type="button"
             onClick={() => { setView('contracts'); setContractFilter('ready'); }}
@@ -661,7 +664,7 @@ export function SettlementManagement() {
                 </div>
                 <p className="mt-1.5 text-xl font-bold tabular-nums text-brand-ink">{money(summaryStats.readyAmount)}</p>
                 <p className="mt-0.5 text-[11px] font-medium text-ink tabular-nums">{summaryStats.readyCount} hợp đồng đủ điều kiện</p>
-                <p className="mt-0.5 text-[11px] text-muted tabular-nums">Bán: {money(summaryStats.readySales)} · BT: {money(summaryStats.readyComp)}</p>
+                <p className="mt-0.5 text-[11px] text-muted tabular-nums">Bán hàng: {money(summaryStats.readySales)} · Bồi thường: {money(summaryStats.readyComp)}</p>
               </>}
             </Card>
           </button>
@@ -679,7 +682,7 @@ export function SettlementManagement() {
                 </div>
                 <p className="mt-1.5 text-xl font-bold tabular-nums text-ink">{money(summaryStats.waitingSalesAmount + summaryStats.waitingCompAmount)}</p>
                 <p className="mt-0.5 text-[11px] font-medium text-ink tabular-nums">{summaryStats.waitingCount} hợp đồng đang chờ cuối đợt</p>
-                <p className="mt-0.5 text-[11px] text-muted tabular-nums">Bán: {money(summaryStats.waitingSalesAmount)} · BT: {money(summaryStats.waitingCompAmount)}</p>
+                <p className="mt-0.5 text-[11px] text-muted tabular-nums">Bán hàng: {money(summaryStats.waitingSalesAmount)} · Bồi thường: {money(summaryStats.waitingCompAmount)}</p>
               </>}
             </Card>
           </button>
@@ -697,7 +700,7 @@ export function SettlementManagement() {
                 </div>
                 <p className="mt-1.5 text-xl font-bold tabular-nums text-state-warning-strong">{money(summaryStats.activePayoutAmount)}</p>
                 <p className="mt-0.5 text-[11px] font-medium text-ink tabular-nums">{summaryStats.activePayoutCount} lệnh chi chưa hoàn tất</p>
-                <p className="mt-0.5 text-[11px] text-muted tabular-nums">Chờ duyệt: {summaryStats.pendingCount} · Chờ chuyển/XN: {summaryStats.approvedCount + summaryStats.transferredCount}</p>
+                <p className="mt-0.5 text-[11px] text-muted tabular-nums">Chờ duyệt: {summaryStats.pendingCount} · Chờ chuyển/xác nhận: {summaryStats.approvedCount + summaryStats.transferredCount}</p>
               </>}
             </Card>
           </button>
@@ -715,7 +718,7 @@ export function SettlementManagement() {
                 </div>
                 <p className="mt-1.5 text-xl font-bold tabular-nums text-state-success-strong">{money(summaryStats.completedAmount)}</p>
                 <p className="mt-0.5 text-[11px] font-medium text-ink tabular-nums">{summaryStats.completedCount} lệnh chi đã thanh toán</p>
-                <p className="mt-0.5 text-[11px] text-muted tabular-nums">{summaryStats.settledEmptyCount} HĐ không phát sinh dư nợ (0 ₫)</p>
+                <p className="mt-0.5 text-[11px] text-muted tabular-nums">{summaryStats.settledEmptyCount} hợp đồng không phát sinh dư nợ (0 ₫)</p>
               </>}
             </Card>
           </button>
@@ -891,7 +894,7 @@ export function SettlementManagement() {
                 {filteredContracts.length > 0 && (
                   <div className="grid grid-cols-2 gap-3 rounded-card border border-border bg-surface-subtle p-3.5 text-xs sm:grid-cols-5">
                     <div><span className="text-muted">Hợp đồng đang lọc</span><p className="mt-0.5 font-bold tabular-nums text-ink">{filteredContracts.length} HĐ</p></div>
-                    <div><span className="text-muted">Đủ ĐK lập ngay</span><p className="mt-0.5 font-bold tabular-nums text-state-success-strong">{money(contractTotals.eligible)}</p></div>
+                    <div><span className="text-muted">Đủ điều kiện lập ngay</span><p className="mt-0.5 font-bold tabular-nums text-state-success-strong">{money(contractTotals.eligible)}</p></div>
                     <div><span className="text-muted">Doanh thu chờ cuối đợt</span><p className="mt-0.5 font-bold tabular-nums text-ink">{money(contractTotals.waitingSales)}</p></div>
                     <div><span className="text-muted">Đang nằm trong lệnh mở</span><p className="mt-0.5 font-bold tabular-nums text-brand-highlight">{money(contractTotals.openPayout)}</p></div>
                     <div><span className="text-muted">Đã hoàn tất trước đó</span><p className="mt-0.5 font-bold tabular-nums text-brand-ink">{money(contractTotals.completedAmount)}</p></div>
@@ -913,7 +916,7 @@ export function SettlementManagement() {
                   { value: 'active', label: 'Đang xử lý' },
                   { value: 'Pending', label: 'Chờ duyệt' },
                   { value: 'Approved', label: 'Đã duyệt · chờ chuyển' },
-                  { value: 'Transferred', label: 'Đã chuyển · chờ XN' },
+                  { value: 'Transferred', label: 'Đã chuyển · chờ xác nhận' },
                   { value: 'Completed', label: 'Hoàn tất' },
                   ...(summaryStats.rejectedCount > 0 ? [{ value: 'Rejected', label: 'Từ chối' }] : []),
                 ]}

@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
-import { Button, Card, ErrorState, Input, Select, SkeletonLoading } from '@/components/shared';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { AlertBanner, Button, Card, Combobox, ErrorState, Input, SkeletonLoading } from '@/components/shared';
 import { ContractPageLayout } from '@/components/shop/ContractPageLayout';
-import { getManagedTemplate, saveManagedTemplate, type ContractTemplate } from '@/api/contracts';
-import { UnifiedContractSheet } from '@/components/shop/UnifiedContractSheet';
+import { getManagedTemplate, previewManagedTemplate, saveManagedTemplate, type ContractTemplate } from '@/api/contracts';
+import { ContractTermsRichText } from '@/components/shop/ContractTermsRichText';
 import { useAuth } from '@/context/AuthContext';
-import { CheckCircle2, ShieldAlert } from 'lucide-react';
+import { FileCog } from 'lucide-react';
 
 const DEFAULT_TERMS_FALLBACK = `1. BÊN A cam kết bảo quản sản phẩm ký gửi của BÊN B trong điều kiện tốt nhất, phù hợp với tiêu chuẩn bảo quản hàng thời trang.
 2. BÊN B cam kết các sản phẩm ký gửi thuộc quyền sở hữu hợp pháp của mình, có nguồn gốc xuất xứ rõ ràng và tình trạng đúng như mô tả.
@@ -12,34 +12,12 @@ const DEFAULT_TERMS_FALLBACK = `1. BÊN A cam kết bảo quản sản phẩm k�
 4. Trường hợp hết hạn hợp đồng mà sản phẩm chưa bán được, hai bên sẽ xử lý theo hình thức đã thỏa thuận (Trả lại khách hàng hoặc Quyên góp theo chính sách bảo vệ môi trường).
 5. Mọi tranh chấp phát sinh sẽ được hai bên ưu tiên giải quyết thông qua thương lượng trên tinh thần hợp tác và tôn trọng lẫn nhau.`;
 
-const SAMPLE_PREVIEW_PRODUCTS = [
-  {
-    id: 'sample-1',
-    name: 'Đầm hoa nhí tay bồng phong cách Vintage OCS',
-    barcode: 'OCS-SAMPLE-001',
-    size: 'M',
-    material: 'Lụa tơ tằm',
-    conditionPercentage: 95,
-    listedPrice: 350000,
-    agreedCommissionRate: 20,
-    customerPayout: 280000,
-    brandName: 'Zara Vietnam',
-    categoryName: 'Đầm / Váy',
-  },
-  {
-    id: 'sample-2',
-    name: 'Áo khoác Blazer kẻ caro dáng rộng',
-    barcode: 'OCS-SAMPLE-002',
-    size: 'L',
-    material: 'Dạ Tweed',
-    conditionPercentage: 90,
-    listedPrice: 520000,
-    agreedCommissionRate: 15,
-    customerPayout: 442000,
-    brandName: 'Mango Authentic',
-    categoryName: 'Áo khoác',
-  },
+const EXPIRY_HANDLING_OPTIONS = [
+  { value: 'Return', label: 'Trả lại khách hàng khi hết hạn' },
+  { value: 'Donate', label: 'Quyên góp từ thiện theo chính sách' },
 ];
+
+const ContractPdfPreview = lazy(async () => ({ default: (await import('@/components/shop/ContractPdfPreview')).ContractPdfPreview }));
 
 export function ContractTemplatePage() {
   const { hasRole } = useAuth();
@@ -50,6 +28,11 @@ export function ContractTemplatePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [retry, setRetry] = useState(0);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
+  const previewUrlRef = useRef('');
 
   useEffect(() => {
     let active = true;
@@ -80,7 +63,37 @@ export function ContractTemplatePage() {
       });
 
     return () => { active = false; };
-  }, []);
+  }, [retry]);
+
+  useEffect(() => {
+    if (!template) return;
+    if (!template.title.trim() || !template.organizationName.trim() || !template.defaultTerms.trim() || template.defaultTerms.length > 5800) {
+      setPreviewError('Hoàn thiện các trường bắt buộc và giữ điều khoản trong giới hạn 5.800 ký tự để xem PDF.');
+      setPreviewLoading(false);
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = '';
+      setPreviewUrl('');
+      return;
+    }
+    let active = true;
+    setPreviewLoading(true);
+    setPreviewError('');
+    const timer = window.setTimeout(() => {
+      void previewManagedTemplate(template).then(blob => {
+        if (!active) return;
+        const nextUrl = URL.createObjectURL(blob);
+        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = nextUrl;
+        setPreviewUrl(nextUrl);
+      }).catch(err => {
+        if (!active) return;
+        setPreviewError(err instanceof Error ? err.message : 'Không thể tạo bản xem trước PDF.');
+      }).finally(() => { if (active) setPreviewLoading(false); });
+    }, 650);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [template]);
+
+  useEffect(() => () => { if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current); }, []);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,6 +107,15 @@ export function ContractTemplatePage() {
       setError('Tên đơn vị / cửa hàng không được để trống.');
       return;
     }
+    if (!template.defaultTerms.trim() || template.defaultTerms.length > 5800) {
+      setError('Điều khoản không được để trống và tối đa 5.800 ký tự.');
+      return;
+    }
+    const termDays = Number(template.defaultTermDays);
+    if (!Number.isInteger(termDays) || termDays < 1 || termDays > 60) {
+      setError('Thời hạn ký gửi mặc định phải từ 1 đến 60 ngày.');
+      return;
+    }
 
     setSaving(true);
     setError('');
@@ -102,7 +124,7 @@ export function ContractTemplatePage() {
     try {
       const saved = await saveManagedTemplate({
         ...template,
-        defaultTermDays: Number(template.defaultTermDays) || 60,
+        defaultTermDays: termDays,
         defaultExpiryHandling: template.defaultExpiryHandling || 'Return',
       });
       setTemplate({
@@ -119,45 +141,56 @@ export function ContractTemplatePage() {
     }
   };
 
-  const today = new Date();
-  const endsDate = new Date(today);
-  endsDate.setDate(today.getDate() + (template?.defaultTermDays || 60));
-
   return (
     <ContractPageLayout
       title="Quản lý mẫu hợp đồng"
       description="Cấu hình tiêu đề, đơn vị, thời hạn và điều khoản mẫu hợp đồng duy nhất áp dụng trên toàn hệ thống."
+      icon={<FileCog size={22} aria-hidden="true" />}
       backTo="/shop/contracts"
       backLabel="Quản lý hợp đồng"
     >
-      <div className="space-y-6">
+      <div className="space-y-5">
         {!canEdit && (
-          <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            <ShieldAlert className="shrink-0 text-amber-600" size={20} />
-            <div>
-              <p className="font-bold">Chế độ xem chỉ đọc</p>
-              <p className="text-xs text-amber-700">
-                Chỉ người quản lý (Manager / Admin) mới có quyền chỉnh sửa điều khoản và thông tin mẫu hợp đồng. Nhân viên chỉ xem cấu hình hiện hành.
-              </p>
-            </div>
-          </div>
+          <AlertBanner
+            variant="warning"
+            title="Chế độ xem chỉ đọc"
+            description="Chỉ người quản lý (Manager / Admin) mới có quyền chỉnh sửa điều khoản và thông tin mẫu hợp đồng. Nhân viên chỉ xem cấu hình hiện hành."
+          />
         )}
 
-        {error && <ErrorState description={error} />}
+        {template && error && (
+          <AlertBanner
+            variant="error"
+            description={error}
+            onClose={() => setError('')}
+          />
+        )}
+
         {success && (
-          <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
-            <CheckCircle2 size={18} className="text-emerald-600" />
-            <span>{success}</span>
-          </div>
+          <AlertBanner
+            variant="success"
+            description={success}
+            onClose={() => setSuccess('')}
+          />
         )}
 
-        {loading || !template ? (
-          <SkeletonLoading variant="list" count={4} />
+        {loading ? (
+          <Card className="!bg-white">
+            <SkeletonLoading variant="detail" label="Đang tải mẫu hợp đồng..." />
+          </Card>
+        ) : !template ? (
+          <ErrorState
+            title="Không thể tải mẫu hợp đồng"
+            description={error || 'Không thể tải cấu hình mẫu hợp đồng.'}
+            onRetry={() => setRetry(value => value + 1)}
+            className="!bg-white"
+          />
         ) : (
-          <div className="grid gap-6 lg:grid-cols-12">
+          <div className="grid gap-6 2xl:grid-cols-12">
             {/* Form chỉnh sửa mẫu hợp đồng */}
-            <form onSubmit={handleSave} className="space-y-4 lg:col-span-6">
+            <form onSubmit={e => void handleSave(e)} className="space-y-4 2xl:col-span-4">
               <Card
+                className="!bg-white"
                 title="Thông tin cấu hình mẫu hợp đồng"
                 description="Thiết lập các trường nội dung mẫu áp dụng cho tất cả các hợp đồng mới."
                 actions={
@@ -200,7 +233,7 @@ export function ContractTemplatePage() {
                     helperText="Đoạn văn mở đầu dưới phần thông tin cửa hàng"
                   />
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <Input
                       label="Thời hạn ký gửi mặc định (ngày) *"
                       type="number"
@@ -208,36 +241,27 @@ export function ContractTemplatePage() {
                       max={60}
                       required
                       disabled={!canEdit || saving}
-                      value={template.defaultTermDays ?? 60}
-                      onChange={e => setTemplate({ ...template, defaultTermDays: Number(e.target.value) || 60 })}
+                      value={template.defaultTermDays || ''}
+                      onChange={e => setTemplate({ ...template, defaultTermDays: Number(e.target.value) })}
                       helperText="Thời hạn hiệu lực tiêu chuẩn (tối đa 60 ngày)"
                     />
 
-                    <Select
+                    <Combobox
                       label="Phương thức hoàn trả mặc định *"
                       disabled={!canEdit || saving}
                       value={template.defaultExpiryHandling || 'Return'}
-                      onChange={e => setTemplate({ ...template, defaultExpiryHandling: e.target.value as 'Return' | 'Donate' })}
-                    >
-                      <option value="Return">Trả lại khách hàng khi hết hạn</option>
-                      <option value="Donate">Quyên góp từ thiện theo chính sách</option>
-                    </Select>
+                      options={EXPIRY_HANDLING_OPTIONS}
+                      onChange={value => setTemplate({ ...template, defaultExpiryHandling: value as 'Return' | 'Donate' })}
+                    />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-ink">
+                    <label htmlFor="contract-default-terms" className="block text-xs font-semibold text-brand-ink">
                       Điều khoản hợp đồng mặc định *
                     </label>
-                    <textarea
-                      rows={10}
-                      disabled={!canEdit || saving}
-                      value={template.defaultTerms}
-                      onChange={e => setTemplate({ ...template, defaultTerms: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-border bg-paper p-3 text-xs leading-relaxed text-ink focus:border-brand-pink-focus focus:outline-none focus:ring-1 focus:ring-brand-pink-focus disabled:bg-surface-subtle"
-                      placeholder="Nhập các điều khoản quy định trách nhiệm hai bên, chính sách hoa hồng, xử lý hết hạn..."
-                    />
-                    <p className="mt-1 text-xs text-muted">
-                      Nội dung điều khoản này sẽ được hiển thị đồng nhất trên các phiếu ký nhận và hợp đồng lưu trữ.
+                    <ContractTermsRichText value={template.defaultTerms} onChange={value => setTemplate(current => current ? { ...current, defaultTerms: value } : current)} disabled={!canEdit || saving} />
+                    <p className="mt-1.5 text-xs text-muted">
+                      Chọn đoạn chữ để in đậm, in nghiêng, gạch chân hoặc tạo danh sách. Nội dung này áp dụng cho hợp đồng mới. {template.defaultTerms.length.toLocaleString('vi-VN')} / 5.800 ký tự.
                     </p>
                   </div>
 
@@ -251,46 +275,22 @@ export function ContractTemplatePage() {
 
                   {template.updatedAt && (
                     <p className="pt-2 text-right text-xs text-muted">
-                      Cập nhật lần cuối: {new Date(template.updatedAt).toLocaleString('vi-VN')}
+                      Cập nhật lần cuối: {new Date(template.updatedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                     </p>
                   )}
                 </div>
               </Card>
             </form>
 
-            {/* Bản xem trước trực quan dùng UnifiedContractSheet đồng nhất */}
-            <div className="space-y-4 lg:col-span-6">
+            <div className="min-w-0 2xl:col-span-8 2xl:self-start">
               <Card
-                title="Bản xem trước hợp đồng mẫu"
-                description="Bố cục chuẩn A4 phản ánh trực tiếp theo nội dung cấu hình ở bên trái."
+                className="!bg-white"
+                title="Xem trước PDF hợp đồng mẫu"
+                description={previewLoading ? 'Đang cập nhật PDF theo nội dung vừa nhập…' : 'PDF được tạo từ chính mẫu hợp đồng hiện tại.'}
               >
-                <div className="max-h-[80vh] overflow-y-auto rounded-xl border border-gray-300 bg-white p-2 shadow-inner">
-                  <UnifiedContractSheet
-                    title={template.title}
-                    organizationName={template.organizationName}
-                    headerText={template.headerText}
-                    footerText={template.footerText}
-                    contractNumber="HD-MAU-2026"
-                    signedAt={today.toISOString()}
-                    endsAt={endsDate.toISOString()}
-                    expiryHandling={template.defaultExpiryHandling}
-                    employeeName="Nguyễn Văn Quản Lý"
-                    employeeTitle="Cửa hàng trưởng OCS"
-                    employeePhone="0901 888 999"
-                    customerName="Nguyễn Thị Khách Hàng (Mẫu)"
-                    customerPhone="0909 123 456"
-                    customerEmail="khachhang@example.com"
-                    customerIdentity="079201000123"
-                    customerAddress="123 Đường Thời Trang, P. Bến Nghé, Quận 1, TP. HCM"
-                    bankCode="VCB"
-                    bankAccountNumber="1023456789"
-                    bankAccountHolderName="NGUYEN THI KHACH HANG"
-                    products={SAMPLE_PREVIEW_PRODUCTS}
-                    terms={template.defaultTerms}
-                    isDraftPreview={true}
-                    printableId="template-preview-sheet"
-                  />
-                </div>
+                {previewError && <AlertBanner variant="error" description={previewError} className="mb-3" />}
+                {previewUrl ? <Suspense fallback={<SkeletonLoading variant="detail" label="Đang hiển thị PDF…" />}><ContractPdfPreview url={previewUrl} /></Suspense>
+                  : previewLoading ? <SkeletonLoading variant="detail" label="Đang tạo PDF xem trước…" /> : null}
               </Card>
             </div>
           </div>

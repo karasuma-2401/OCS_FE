@@ -11,7 +11,7 @@ import { ReceptionIntakeTabs } from './ReceptionIntakeTabs';
 import {
   X,
   FileText,
-  Lock,
+  Package,
   Tag,
   Coins,
   Receipt,
@@ -145,12 +145,6 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
     initialAppointment?.customerPhone || '',
   );
   const [customerEmail, setCustomerEmail] = useState('');
-  const [actualItemCount, setActualItemCount] = useState<number>(
-    initialAppointment?.estimatedItemCount || 1,
-  );
-  const [actualItemCountInput, setActualItemCountInput] = useState<string>(
-    String(initialAppointment?.estimatedItemCount || 1),
-  );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [previewOpen, setPreviewOpen] = useState(false);
   const [customerHistoryCount, setCustomerHistoryCount] = useState<number>(0);
@@ -167,23 +161,6 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
       delete next[field];
       return next;
     });
-  };
-
-  const handleActualItemCountChange = (valStr: string) => {
-    setActualItemCountInput(valStr);
-    clearFieldError('actualItemCount');
-    const parsed = parseInt(valStr, 10);
-    if (!isNaN(parsed) && parsed > 0) {
-      setActualItemCount(parsed);
-    }
-  };
-
-  const handleActualItemCountBlur = () => {
-    const parsed = parseInt(actualItemCountInput, 10);
-    const minAllowed = Math.max(1, items.length);
-    const valid = isNaN(parsed) ? minAllowed : Math.min(500, Math.max(minAllowed, parsed));
-    setActualItemCount(valid);
-    setActualItemCountInput(String(valid));
   };
 
   const handleTermDaysChange = (value: number, syncInput = true) => {
@@ -393,7 +370,6 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
     if (!initialAppointment && d.customerName) setCustomerName(d.customerName);
     if (!initialAppointment && d.customerPhone) setCustomerPhone(d.customerPhone);
     if (!initialAppointment) { setCustomerName(d.customerName || ''); setCustomerPhone(d.customerPhone || ''); setCustomerEmail(d.customerEmail || ''); setNewCustomer(true); setVerifiedPhone(''); setCustomerMessage('Vui lòng tra cứu lại số điện thoại trước khi tiếp tục.'); setSavedCustomer(null); setCustomerProfile(null); setGuestExtra({ identityNumber: d.identityNumber || '', address: d.address || '', bankCode: d.bankCode || '', bankAccountNumber: d.bankAccountNumber || '', bankAccountHolderName: d.bankAccountHolderName || '' }); }
-    if (d.actualItemCount && d.actualItemCount > 0) setActualItemCount(d.actualItemCount);
     if (d.intakeType) {
       setIntakeType(d.intakeType.toLowerCase() === 'buyout' ? 'buyout' : 'consignment');
     }
@@ -461,7 +437,7 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
         customerPhone: customerPhone.trim(),
         customerEmail: customerEmail.trim() || undefined,
         ...customerExtra,
-        actualItemCount,
+        actualItemCount: items.length,
         termDays,
         commissionShop,
         note: batchNote,
@@ -587,14 +563,7 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
         customerPayout: payout,
         images: itemForm.images,
       };
-      setItems((prev) => {
-        const next = [...prev, newItem];
-        if (next.length > actualItemCount) {
-          setActualItemCount(next.length);
-          setActualItemCountInput(String(next.length));
-        }
-        return next;
-      });
+      setItems((prev) => [...prev, newItem]);
     }
 
     setItemForm(emptyItemForm(commissionShop));
@@ -663,13 +632,10 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
       if (!customerExtra.bankAccountHolderName.trim()) errors.bankAccountHolderName = 'Vui lòng nhập tên chủ tài khoản.';
     }
 
-    const parsedActual = parseInt(actualItemCountInput, 10);
-    if (!Number.isInteger(actualItemCount) || isNaN(parsedActual) || parsedActual < items.length || parsedActual > 500) {
-      errors.actualItemCount = `Số món thực tế phải từ ${items.length} đến tối đa 500.`;
-    }
-
     if (items.length === 0) {
       errors.items = 'Vui lòng thêm ít nhất 1 sản phẩm vào đợt ký gửi trước khi xem lại.';
+    } else if (items.length > 500) {
+      errors.items = 'Chỉ tiếp nhận tối đa 500 sản phẩm trong một đợt.';
     } else {
       items.forEach((i) => {
         if (!i.name.trim()) errors[`item_name_${i.id}`] = 'Vui lòng nhập tên sản phẩm.';
@@ -738,12 +704,10 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
       if (!customerExtra.bankAccountNumber.trim()) errors.bankAccountNumber = 'Vui lòng nhập số tài khoản.';
       if (!customerExtra.bankAccountHolderName.trim()) errors.bankAccountHolderName = 'Vui lòng nhập tên chủ tài khoản.';
     }
-    const parsedActual = parseInt(actualItemCountInput, 10);
-    if (!Number.isInteger(actualItemCount) || isNaN(parsedActual) || parsedActual < items.length || parsedActual > 500) {
-      errors.actualItemCount = `Số món thực tế phải từ ${items.length} đến tối đa 500.`;
-    }
     if (items.length === 0) {
       errors.items = 'Vui lòng thêm ít nhất 1 sản phẩm vào đợt ký gửi.';
+    } else if (items.length > 500) {
+      errors.items = 'Chỉ tiếp nhận tối đa 500 sản phẩm trong một đợt.';
     } else {
       items.forEach((i) => {
         if (!i.name.trim()) errors[`item_name_${i.id}`] = 'Vui lòng nhập tên sản phẩm.';
@@ -778,7 +742,7 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
           email: customerEmail.trim() || undefined,
           ...customerExtra,
         },
-        actualItemCount: actualItemCount > 0 ? actualItemCount : items.length,
+        actualItemCount: items.length,
         expiryHandling: expiryHandling,
         termDays,
         note: batchNote,
@@ -1027,16 +991,7 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
           </Card>
 
           <Card className="!bg-surface-default !border-border" title="Thông tin đợt ký gửi" description="Thời hạn, ngày ký và phương thức xử lý sau thời hạn của đợt tiếp nhận.">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Input
-                label="Số món thực tế"
-                type="text"
-                inputMode="numeric"
-                error={fieldErrors.actualItemCount}
-                value={actualItemCountInput}
-                onChange={event => handleActualItemCountChange(event.target.value)}
-                onBlur={handleActualItemCountBlur}
-              />
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Input
                 label="Ngày ký tiếp nhận"
                 type="date"
@@ -1063,7 +1018,7 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
                 <option value="Return">Khách nhận lại đồ khi hết hạn</option>
                 <option value="Donate">Quyên góp từ thiện theo chính sách</option>
               </Select>
-              <div className="sm:col-span-2 lg:col-span-4">
+              <div className="sm:col-span-2 lg:col-span-3">
                 <Input
                   label="Ghi chú đợt"
                   value={batchNote}
@@ -1079,19 +1034,19 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
             <div className="rounded-2xl border border-border/80 bg-surface-default p-4.5 shadow-sm relative overflow-hidden">
               <div className="flex justify-between items-start">
                 <span className="text-xs font-bold text-text-muted">
-                  Tổng số món tiếp nhận
+                  Số món đã tiếp nhận
                 </span>
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-surface-dashboard text-text-muted">
-                  <Lock size={15} />
+                  <Package size={15} />
                 </div>
               </div>
               <p className="mt-2 text-lg font-extrabold text-text-primary">
-                {items.length} / {actualItemCount} món
+                {items.length} món
               </p>
               <p className="mt-0.5 text-xs font-medium text-text-muted">
                 {initialAppointment
-                  ? `Lịch hẹn: ${initialAppointment.estimatedItemCount} • Thực tế: ${actualItemCount} món`
-                  : `Đã nhập ${items.length} • Thực tế mang đến: ${actualItemCount} món`}
+                  ? `Dự kiến theo lịch hẹn: ${initialAppointment.estimatedItemCount} món`
+                  : 'Tự tính từ danh sách sản phẩm đã thêm'}
               </p>
             </div>
 

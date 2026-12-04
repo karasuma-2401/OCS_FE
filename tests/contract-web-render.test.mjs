@@ -14,7 +14,11 @@ const icons = new Proxy({}, { get: () => () => React.createElement('svg') });
 const sheetSource = readFileSync(new URL('../src/components/shop/UnifiedContractSheet.tsx', import.meta.url), 'utf8');
 const sheetCompiled = ts.transpileModule(sheetSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
 const sheetModule = { exports: {} };
-new Function('require', 'module', 'exports', sheetCompiled)(name => name === 'lucide-react' ? icons : require(name), sheetModule, sheetModule.exports);
+const termsSource = readFileSync(new URL('../src/components/shop/ContractTermsRichText.tsx', import.meta.url), 'utf8');
+const termsCompiled = ts.transpileModule(termsSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
+const termsModule = { exports: {} };
+new Function('require', 'module', 'exports', termsCompiled)(name => name === 'lucide-react' ? icons : require(name), termsModule, termsModule.exports);
+new Function('require', 'module', 'exports', sheetCompiled)(name => name === 'lucide-react' ? icons : name === '@/components/shop/ContractTermsRichText' ? termsModule.exports : require(name), sheetModule, sheetModule.exports);
 
 new Function('require', 'module', 'exports', compiled)(name => {
   if (name === 'lucide-react') return icons;
