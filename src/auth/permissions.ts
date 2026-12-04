@@ -1,4 +1,5 @@
 export type ShopNavId =
+  | 'dashboard'
   | 'pos'
   | 'inventory'
   | 'expiry'
@@ -12,7 +13,7 @@ export type ShopNavId =
   | 'settings'
   | 'accounts';
 
-export const screenPermissions: Record<ShopNavId, string> = {
+export const screenPermissions: Record<Exclude<ShopNavId, 'dashboard'>, string> = {
   pos: 'screens.pos',
   inventory: 'screens.inventory',
   expiry: 'expiry.read',
@@ -28,6 +29,7 @@ export const screenPermissions: Record<ShopNavId, string> = {
 };
 
 export const screenPaths: Record<ShopNavId, string> = {
+  dashboard: '/shop/dashboard',
   pos: '/shop/pos',
   inventory: '/shop/inventory',
   expiry: '/shop/expiry',
@@ -44,6 +46,7 @@ export const screenPaths: Record<ShopNavId, string> = {
 
 export const screenByPath: Record<string, ShopNavId> = {
   ...Object.fromEntries(Object.entries(screenPaths).map(([screen, path]) => [path, screen as ShopNavId])),
+  '/shop': 'dashboard',
   '/admin': 'reports',
   '/admin/pos': 'pos',
   '/admin/products': 'inventory',
@@ -60,7 +63,7 @@ export const screenByPath: Record<string, ShopNavId> = {
 };
 
 export const screenOrder: ShopNavId[] = [
-  'reports', 'pos', 'inventory', 'expiry', 'withdrawals', 'buyout', 'consignment', 'customers', 'incidents',
+  'dashboard', 'reports', 'pos', 'inventory', 'expiry', 'withdrawals', 'buyout', 'consignment', 'customers', 'incidents',
   'settlement', 'accounts', 'settings',
 ];
 
@@ -73,12 +76,14 @@ export const screenRequirements: Partial<Record<ShopNavId, string>> = {
 };
 
 export function canAccessScreen(permissions: readonly string[], id: ShopNavId) {
+  // The overview is a shell; each data source retains its own screen and API permissions.
+  if (id === 'dashboard') return true;
   const available = new Set(permissions);
   const required = screenRequirements[id];
   return available.has(screenPermissions[id]) && (!required || available.has(required));
 }
 
 export function firstAllowedScreen(permissions: readonly string[]) {
-  const screen = screenOrder.find(id => canAccessScreen(permissions, id));
+  const screen = screenOrder.find(id => id !== 'dashboard' && canAccessScreen(permissions, id));
   return screen ? screenPaths[screen] : null;
 }

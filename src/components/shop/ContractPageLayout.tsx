@@ -37,7 +37,7 @@ export function ContractPageLayout({
   const isNotificationsRoute = location.pathname === '/shop/notifications' || location.pathname === '/admin/notifications';
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
-  const canOpen = (id: ShopNavId) => hasPermission(screenPermissions[id]) && (!screenRequirements[id] || hasPermission(screenRequirements[id]));
+  const canOpen = (id: ShopNavId) => id === 'dashboard' || (hasPermission(screenPermissions[id]) && (!screenRequirements[id] || hasPermission(screenRequirements[id])));
   return <div className="flex min-h-screen flex-col gap-4 bg-surface-dashboard px-3 pb-12 pt-[11px] lg:flex-row lg:items-start print:m-0 print:p-0 print:block print:bg-white print:min-h-0">
     <div className="print:hidden">
       <ShopNavBar activeItem={isNotificationsRoute ? null : activeItem} showAccounts={canOpen('accounts')} allowedItems={screenOrder.filter(canOpen)}
