@@ -42,6 +42,7 @@ export function ConsignBooking({
   const [note, setNote] = useState<string>('');
 
   const [loadingSlots, setLoadingSlots] = useState<boolean>(false);
+  const [slotsRefreshKey, setSlotsRefreshKey] = useState<number>(0);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successAppointment, setSuccessAppointment] = useState<Appointment | null>(null);
@@ -98,7 +99,7 @@ export function ConsignBooking({
     return () => {
       isMounted = false;
     };
-  }, [selectedDateString]);
+  }, [selectedDateString, slotsRefreshKey]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,6 +124,12 @@ export function ConsignBooking({
       });
 
       setSuccessAppointment(created);
+      setNote('');
+      setItemCount('');
+      setCurrentYear(today.getFullYear());
+      setCurrentMonth(today.getMonth() + 1);
+      setSelectedDay(today.getDate());
+      setSlotsRefreshKey((k) => k + 1);
       toast.success('Đặt lịch hẹn ký gửi thành công!', {
         description: `Mã lịch hẹn: ${created.trackingNumber} (${created.timeSlotDisplay})`,
       });

@@ -48,7 +48,7 @@ export interface ToastContextValue {
 }
 
 const MAX_VISIBLE_TOASTS = 4;
-const DEFAULT_DURATION_MS = 4500;
+const DEFAULT_DURATION_MS = 2500;
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
@@ -152,7 +152,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           : options.loading
             ? 0
             : variant === "error"
-              ? 6000
+              ? 4500
               : DEFAULT_DURATION_MS;
 
       const hasBothTitleAndDescription =
@@ -184,6 +184,14 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           return next.slice(0, MAX_VISIBLE_TOASTS);
         }
         return next;
+      });
+
+      isPausedRef.current = false;
+      setIsDeckPaused(false);
+      timersRef.current.forEach((entry, existingId) => {
+        if (existingId !== id && entry.timerId === 0 && entry.remaining > 0) {
+          scheduleAutoDismiss(existingId, entry.remaining);
+        }
       });
 
       if (duration > 0 && !options.loading) {
@@ -277,18 +285,20 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             if (toasts.length > 1 && !manuallyCollapsedRef.current) {
               setIsDeckExpanded(true);
             }
-            pauseAllTimers();
+            if (toasts.length > 1 || toasts.some((t) => Boolean(t.action))) {
+              pauseAllTimers();
+            }
           }}
           onMouseLeave={() => {
             manuallyCollapsedRef.current = false;
             setIsDeckExpanded(false);
             resumeAllTimers();
           }}
-          className="pointer-events-auto fixed inset-x-3 top-3 z-[200] flex flex-col items-center pt-[env(safe-area-inset-top)] sm:inset-x-auto sm:top-4 sm:right-4 sm:w-full sm:max-w-[23.5rem] sm:items-end print:hidden"
+          className="pointer-events-none fixed inset-x-3 bottom-3 z-[200] flex flex-col items-center pb-[env(safe-area-inset-bottom)] sm:inset-x-auto sm:top-auto sm:bottom-4 sm:right-4 sm:w-full sm:max-w-[23.5rem] sm:items-end print:hidden"
         >
           {/* Compact Deck Toolbar when 2+ toasts are active */}
           {toasts.length > 1 && (
-            <div className="mb-2 flex w-full items-center justify-between gap-2 rounded-full border border-black/[0.08] bg-white/95 px-3 py-1 text-xs shadow-xs backdrop-blur-xs">
+            <div className="pointer-events-auto mb-2 flex w-full items-center justify-between gap-2 rounded-full border border-black/[0.08] bg-white/95 px-3 py-1 text-xs shadow-xs backdrop-blur-xs">
               <button
                 type="button"
                 onClick={() => {
@@ -326,15 +336,15 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             {toasts.map((item, index) => {
               const stackStyle = isStacked
                 ? index === 0
-                  ? "relative z-40 mt-0 scale-100 opacity-100"
+                  ? "pointer-events-auto relative z-40 mt-0 scale-100 opacity-100"
                   : index === 1
                     ? "pointer-events-none relative z-30 -mt-11 h-13 scale-[0.96] overflow-hidden opacity-100 [&>div]:h-13 [&>div]:bg-white [&>div]:border-black/[0.08] [&>div>*]:invisible"
                     : index === 2
                       ? "pointer-events-none relative z-20 -mt-11 h-13 scale-[0.92] overflow-hidden opacity-90 [&>div]:h-13 [&>div]:bg-neutral-50 [&>div]:border-black/[0.08] [&>div>*]:invisible"
                       : "pointer-events-none relative z-10 -mt-11 h-13 scale-[0.88] overflow-hidden opacity-75 [&>div]:h-13 [&>div]:bg-neutral-100 [&>div]:border-black/[0.08] [&>div>*]:invisible"
                 : index === 0
-                  ? "relative z-40 mt-0 scale-100 opacity-100"
-                  : "relative z-30 mt-2.5 scale-100 opacity-100";
+                  ? "pointer-events-auto relative z-40 mt-0 scale-100 opacity-100"
+                  : "pointer-events-auto relative z-30 mt-2.5 scale-100 opacity-100";
 
               return (
                 <div
