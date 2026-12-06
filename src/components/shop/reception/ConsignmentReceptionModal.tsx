@@ -1,11 +1,12 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { findContractCustomer, getContractCustomer, updateContractCustomer, type ContractCustomer, type ContractImage } from '@/api/contracts';
+import { storageApi } from '@/api/storageApi';
 import { systemConfigApi, type CommissionTierRates } from '@/api/systemConfig';
 import { parseProblemDetails } from '@/api/auth';
 import { useAuth } from '@/context/AuthContext';
-import { Badge, Button, Card, Combobox, Input, Select } from '@/components/shared';
+import { Badge, Button, Card, Combobox, Input, Modal, Select } from '@/components/shared';
 import { ContractSignature } from '@/components/shop/ContractSignature';
-import { ContractMoneyInput, validReceptionPrice } from '@/components/shop/ContractMoneyInput';
+import { SafeMoneyInput, validReceptionPrice } from '@/components/shop/ContractMoneyInput';
 import { UnifiedContractSheet } from '@/components/shop/UnifiedContractSheet';
 import { ReceptionIntakeTabs } from './ReceptionIntakeTabs';
 import {
@@ -23,6 +24,7 @@ import {
   Pencil,
   Trash2,
   Camera,
+  UploadCloud,
 } from 'lucide-react';
 import type {
   Appointment,
@@ -81,11 +83,23 @@ export interface ItemFormState {
   category: string;
   size: string;
   material: string;
+  description: string;
   conditionPercent: number;
+  conditionPercentInput: string;
   listedPrice: number;
   commissionRate?: number;
+  commissionRateInput: string;
   images: string[];
 }
+
+const capitalizeFirstLetter = (value: string) => {
+  if (!value) return value;
+  const match = value.match(/^(\s*)(.*)$/s);
+  if (!match || !match[2]) return value;
+  const [, leadingSpaces, rest] = match;
+  const [firstChar, ...tail] = Array.from(rest);
+  return `${leadingSpaces}${firstChar.toLocaleUpperCase('vi-VN')}${tail.join('')}`;
+};
 
 const emptyItemForm = (defaultRate = 20): ItemFormState => ({
   name: '',
@@ -95,9 +109,12 @@ const emptyItemForm = (defaultRate = 20): ItemFormState => ({
   category: '',
   size: '',
   material: '',
+  description: '',
   conditionPercent: 100,
+  conditionPercentInput: '100',
   listedPrice: 0,
   commissionRate: defaultRate,
+  commissionRateInput: String(defaultRate),
   images: [],
 });
 
@@ -176,9 +193,22 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
     initialAppointment?.note || '',
   );
   const [items, setItems] = useState<ConsignmentItemRow[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<ConsignmentItemRow | null>(null);
+  const [itemModalOpen, setItemModalOpen] = useState(false);
   const [itemForm, setItemForm] = useState<ItemFormState>(() => emptyItemForm(20));
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [itemFormErrors, setItemFormErrors] = useState<Record<string, string>>({});
+  const modalFileInputRef = useRef<HTMLInputElement | null>(null);
+  const imageStripRef = useRef<HTMLDivElement | null>(null);
+  const imageScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const percentComposingRef = useRef(false);
+  const commissionComposingRef = useRef(false);
+  const [uploadingFormImages, setUploadingFormImages] = useState(false);
+  const [dragOverImages, setDragOverImages] = useState(false);
+  const [imageUploadError, setImageUploadError] = useState<string | null>(null);
+  const [hasImageOverflow, setHasImageOverflow] = useState(false);
+  const [activeImageDot, setActiveImageDot] = useState<0 | 1 | 2>(0);
+  const [isImageScrolling, setIsImageScrolling] = useState(false);
   const [photoModalTarget, setPhotoModalTarget] = useState<{
     id: string;
     name: string;
@@ -249,6 +279,87 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
       images: prev.images.filter((img) => img !== url),
     }));
   };
+
+  const handleUploadFormFiles = async (files: FileList | File[] | null) => {
+    if (uploadingFormImages || !files || files.length === 0) return;
+    setUploadingFormImages(true);
+    setImageUploadError(null);
+    const uploadedUrls: string[] = [];
+    const failedFiles: string[] = [];
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      if (!file.type.startsWith('image/')) {
+        failedFiles.push(`${file.name} (không phải tệp ảnh)`);
+        continue;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        failedFiles.push(`${file.name} (vượt quá 10MB)`);
+        continue;
+      }
+      try {
+        const res = await storageApi.uploadImage(file, 'inspections');
+        if (res.url) uploadedUrls.push(res.url);
+      } catch (err: unknown) {
+        const msg = parseProblemDetails(err).detail || parseProblemDetails(err).title || 'Lỗi tải ảnh';
+        failedFiles.push(`${file.name} (${msg})`);
+      }
+    }
+
+    if (uploadedUrls.length > 0) {
+      setItemForm((prev) => ({ ...prev, images: [...prev.images, ...uploadedUrls] }));
+    }
+    if (failedFiles.length > 0) {
+      setImageUploadError(`Không thể tải ${failedFiles.length} ảnh: ${failedFiles.join('; ')}`);
+    }
+    setUploadingFormImages(false);
+    if (modalFileInputRef.current) modalFileInputRef.current.value = '';
+  };
+
+  const syncImageCarousel = React.useCallback(() => {
+    const el = imageStripRef.current;
+    if (!el) {
+      setHasImageOverflow(false);
+      setActiveImageDot(0);
+      return;
+    }
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setHasImageOverflow(maxScroll > 6);
+    if (maxScroll <= 6) {
+      setActiveImageDot(0);
+      return;
+    }
+    const ratio = el.scrollLeft / maxScroll;
+    setActiveImageDot(ratio < 0.34 ? 0 : ratio < 0.68 ? 1 : 2);
+  }, []);
+
+  React.useEffect(() => {
+    if (!itemModalOpen) return;
+    const raf = window.requestAnimationFrame(syncImageCarousel);
+    window.addEventListener('resize', syncImageCarousel);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', syncImageCarousel);
+    };
+  }, [itemModalOpen, itemForm.images.length, syncImageCarousel]);
+
+  React.useEffect(() => {
+    return () => {
+      if (imageScrollTimerRef.current) clearTimeout(imageScrollTimerRef.current);
+    };
+  }, []);
+
+  const scrollImageStripToDot = (dotIndex: 0 | 1 | 2) => {
+    const el = imageStripRef.current;
+    if (!el) return;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    const targetLeft = (maxScroll * dotIndex) / 2;
+    setActiveImageDot(dotIndex);
+    setIsImageScrolling(true);
+    if (imageScrollTimerRef.current) clearTimeout(imageScrollTimerRef.current);
+    imageScrollTimerRef.current = setTimeout(() => setIsImageScrolling(false), 320);
+    el.scrollTo({ left: targetLeft, behavior: 'smooth' });
+  };
   React.useEffect(() => {
     if (!open) return;
 
@@ -260,6 +371,10 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
     setTermDays(30);
     setTermDaysInput('30');
     setItems([]);
+    setItemModalOpen(false);
+    setEditingItemId(null);
+    setItemForm(emptyItemForm(initialCommission));
+    setItemFormErrors({});
 
     const loadAndInit = async () => {
       try {
@@ -394,6 +509,7 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
           name: it.name,
           size: it.size || '',
           material: it.material || '',
+          description: it.defectNotes || '',
           category: categories.find((c) => c.id === it.categoryId)?.name || '',
           categoryId: it.categoryId === '00000000-0000-0000-0000-000000000000' ? '' : it.categoryId || '',
           brandId: matchedBrand?.id || '',
@@ -454,6 +570,7 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
             brandId: i.brandId || '00000000-0000-0000-0000-000000000000',
             size: i.size,
             material: i.material?.trim() || '',
+            defectNotes: i.description?.trim() || undefined,
             conditionPercentage: i.conditionPercent,
             hasLabel: true,
             approvalStatus: 'Approved' as const,
@@ -498,7 +615,22 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
     if (!itemForm.categoryId || !categories.some((c) => c.id === itemForm.categoryId)) errs.categoryId = 'Vui lòng chọn danh mục.';
     if (!itemForm.size) errs.size = 'Vui lòng chọn kích thước.';
     if (!validReceptionPrice(itemForm.listedPrice)) errs.listedPrice = 'Giá niêm yết phải từ 1 đến 999.999.999.999 đồng.';
-    if (intakeType === 'consignment' && (itemForm.commissionRate == null || itemForm.commissionRate < 0 || itemForm.commissionRate > 100)) {
+    if (
+      itemForm.conditionPercentInput.trim() === '' ||
+      !Number.isInteger(itemForm.conditionPercent) ||
+      itemForm.conditionPercent < 0 ||
+      itemForm.conditionPercent > 100
+    ) {
+      errs.conditionPercent = 'Độ mới phải từ 0% đến 100%.';
+    }
+    if (
+      intakeType === 'consignment' &&
+      (itemForm.commissionRateInput.trim() === '' ||
+        itemForm.commissionRate == null ||
+        !Number.isFinite(itemForm.commissionRate) ||
+        itemForm.commissionRate < 0 ||
+        itemForm.commissionRate > 100)
+    ) {
       errs.commissionRate = 'Hoa hồng shop từ 0% đến 100%.';
     }
     setItemFormErrors(errs);
@@ -526,7 +658,7 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
           it.id === editingItemId
             ? {
               ...it,
-              name: itemForm.name.trim(),
+              name: capitalizeFirstLetter(itemForm.name.trim()),
               brandId: itemForm.brandId,
               brand: brandObj?.name || itemForm.brand,
               brandTier: brandObj?.tier,
@@ -534,6 +666,7 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
               category: categoryObj?.name || itemForm.category,
               size: itemForm.size,
               material: itemForm.material?.trim() || '',
+              description: itemForm.description.trim() || undefined,
               condition: `${itemForm.conditionPercent}%`,
               conditionPercent: itemForm.conditionPercent,
               listedPrice: itemForm.listedPrice,
@@ -548,7 +681,7 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
     } else {
       const newItem: ConsignmentItemRow = {
         id: crypto.randomUUID(),
-        name: itemForm.name.trim(),
+        name: capitalizeFirstLetter(itemForm.name.trim()),
         brandId: itemForm.brandId,
         brand: brandObj?.name || itemForm.brand,
         brandTier: brandObj?.tier,
@@ -556,6 +689,7 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
         category: categoryObj?.name || itemForm.category,
         size: itemForm.size,
         material: itemForm.material?.trim() || '',
+        description: itemForm.description.trim() || undefined,
         condition: `${itemForm.conditionPercent}%`,
         conditionPercent: itemForm.conditionPercent,
         listedPrice: itemForm.listedPrice,
@@ -568,32 +702,57 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
 
     setItemForm(emptyItemForm(commissionShop));
     setItemFormErrors({});
+    setImageUploadError(null);
+    setItemModalOpen(false);
     clearFieldError('items');
+  };
+
+  const handleOpenAddItemModal = () => {
+    setEditingItemId(null);
+    setItemForm(emptyItemForm(commissionShop));
+    setItemFormErrors({});
+    setImageUploadError(null);
+    setItemModalOpen(true);
+  };
+
+  const handleCloseItemModal = () => {
+    setItemModalOpen(false);
+    setEditingItemId(null);
+    setItemForm(emptyItemForm(commissionShop));
+    setItemFormErrors({});
+    setImageUploadError(null);
   };
 
   const handleStartEdit = (item: ConsignmentItemRow) => {
     setEditingItemId(item.id);
+    const rate = item.commissionRate ?? commissionShop;
     setItemForm({
-      name: item.name,
+      name: capitalizeFirstLetter(item.name),
       brandId: item.brandId,
       brand: item.brand || '',
       categoryId: item.categoryId,
       category: item.category || '',
       size: item.size,
       material: item.material || '',
+      description: item.description || '',
       conditionPercent: item.conditionPercent,
+      conditionPercentInput: String(item.conditionPercent),
       listedPrice: item.listedPrice,
       commissionRate: item.commissionRate,
+      commissionRateInput: String(rate),
       images: item.images || [],
     });
     setItemFormErrors({});
-    document.getElementById('reception-item-form-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setImageUploadError(null);
+    setItemModalOpen(true);
   };
 
   const handleCancelEdit = () => {
     setEditingItemId(null);
     setItemForm(emptyItemForm(commissionShop));
     setItemFormErrors({});
+    setImageUploadError(null);
+    setItemModalOpen(false);
   };
 
   const handleRemoveItem = (id: string) => {
@@ -759,6 +918,7 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
             brandId: i.brandId || '00000000-0000-0000-0000-000000000000',
             size: i.size,
             material: i.material?.trim() || '',
+            defectNotes: i.description?.trim() || undefined,
             conditionPercentage: i.conditionPercent,
             hasLabel: true,
             approvalStatus: 'Approved' as const,
@@ -1097,226 +1257,6 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
           </div>
 
 
-          {/* Card Form Thêm / Chỉnh sửa sản phẩm tách riêng */}
-          <Card
-            id="reception-item-form-section"
-            className="!bg-surface-default !border-border"
-            title={
-              <div className="flex items-center gap-2.5">
-                <span className="font-bold text-ink">
-                  {editingItemId ? 'Chỉnh sửa thông tin sản phẩm' : 'Thêm sản phẩm tiếp nhận'}
-                </span>
-                {editingItemId ? (
-                  <span className="rounded-lg bg-amber-100 text-amber-800 px-2.5 py-0.5 text-xs font-bold border border-amber-300">
-                    Đang chỉnh sửa
-                  </span>
-                ) : (
-                  <span className="rounded-lg bg-brand-pink-light text-brand-highlight px-2.5 py-0.5 text-xs font-bold">
-                    Mới
-                  </span>
-                )}
-              </div>
-            }
-            description="Nhập thông tin sản phẩm và tải ảnh, sau đó bấm thêm để lưu vào danh sách sản phẩm."
-            actions={
-              editingItemId ? (
-                <Button variant="outline" size="sm" onClick={handleCancelEdit}>
-                  Hủy chỉnh sửa
-                </Button>
-              ) : (
-                itemForm.name || itemForm.brandId || itemForm.listedPrice > 0 ? (
-                  <Button variant="ghost" size="sm" onClick={() => setItemForm(emptyItemForm(commissionShop))}>
-                    Làm mới ô nhập
-                  </Button>
-                ) : null
-              )
-            }
-          >
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Input
-                label="Tên sản phẩm *"
-                placeholder="VD: Áo khoác dạ nữ dáng dài..."
-                value={itemForm.name}
-                maxLength={200}
-                error={itemFormErrors.name}
-                onChange={event => {
-                  setItemForm(prev => ({ ...prev, name: event.target.value }));
-                  clearItemFormError('name');
-                }}
-              />
-              <Combobox
-                label="Thương hiệu *"
-                value={itemForm.brandId}
-                placeholder="Chọn thương hiệu"
-                error={itemFormErrors.brandId}
-                options={brands.map(brand => ({ value: brand.id, label: brand.name }))}
-                onChange={value => {
-                  const brand = brands.find(b => b.id === value);
-                  if (brand) {
-                    const rate = brand.defaultCommissionRate > 0 ? brand.defaultCommissionRate : getTierDefaultCommissionRate(brand.tier, tierRates);
-                    setItemForm(prev => ({
-                      ...prev,
-                      brandId: brand.id,
-                      brand: brand.name,
-                      commissionRate: rate,
-                    }));
-                    clearItemFormError('brandId');
-                  }
-                }}
-              />
-              <Combobox
-                label="Danh mục *"
-                value={itemForm.categoryId}
-                placeholder="Chọn danh mục"
-                error={itemFormErrors.categoryId}
-                options={categories.map(category => ({ value: category.id, label: category.name }))}
-                onChange={value => {
-                  const cat = categories.find(c => c.id === value);
-                  setItemForm(prev => ({
-                    ...prev,
-                    categoryId: value,
-                    category: cat?.name || '',
-                  }));
-                  clearItemFormError('categoryId');
-                }}
-              />
-              <Combobox
-                label="Kích thước *"
-                value={itemForm.size}
-                placeholder="Chọn kích thước"
-                error={itemFormErrors.size}
-                options={COMMON_SIZES.map(value => ({ value, label: value }))}
-                onChange={value => {
-                  setItemForm(prev => ({ ...prev, size: value }));
-                  clearItemFormError('size');
-                }}
-              />
-              <Combobox
-                label="Chất liệu"
-                value={itemForm.material || ''}
-                placeholder="Chọn chất liệu"
-                options={COMMON_MATERIALS.map(value => ({ value, label: value }))}
-                onChange={value => setItemForm(prev => ({ ...prev, material: value }))}
-              />
-              <Input
-                label="Độ mới (%)"
-                type="number"
-                min={0}
-                max={100}
-                value={itemForm.conditionPercent}
-                onChange={event => setItemForm(prev => ({ ...prev, conditionPercent: Number(event.target.value) }))}
-              />
-              <ContractMoneyInput
-                label="Giá niêm yết (đ) *"
-                value={itemForm.listedPrice || null}
-                error={itemFormErrors.listedPrice}
-                onChange={val => {
-                  setItemForm(prev => ({ ...prev, listedPrice: val ?? 0 }));
-                  clearItemFormError('listedPrice');
-                }}
-              />
-              {intakeType === 'consignment' && (
-                <Input
-                  label="Hoa hồng shop (%)"
-                  type="number"
-                  min={0}
-                  max={100}
-                  step="0.01"
-                  value={itemForm.commissionRate ?? ''}
-                  error={itemFormErrors.commissionRate}
-                  onChange={event => {
-                    setItemForm(prev => ({
-                      ...prev,
-                      commissionRate: event.target.value === '' ? undefined : Number(event.target.value),
-                    }));
-                    clearItemFormError('commissionRate');
-                  }}
-                />
-              )}
-            </div>
-
-            {/* Live calculate & actions */}
-            <div className="mt-5 pt-4 border-t border-border flex flex-wrap items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  startIcon={<Camera size={16} />}
-                  onClick={() =>
-                    setPhotoModalTarget({
-                      id: 'form',
-                      name: itemForm.name || 'Sản phẩm',
-                      category: itemForm.category,
-                      size: itemForm.size,
-                      images: itemForm.images,
-                    })
-                  }
-                >
-                  Chụp / tải ảnh ({itemForm.images.length})
-                </Button>
-                <div className="rounded-xl bg-brand-pink-surface px-3 py-1.5 border border-brand-pink-light/60">
-                  <span className="text-xs text-muted">Dự kiến khách nhận: </span>
-                  <span className="text-sm font-extrabold text-brand-highlight">
-                    {formatVND(
-                      Math.round(
-                        itemForm.listedPrice *
-                        (intakeType === 'buyout'
-                          ? 0.5
-                          : (100 - (itemForm.commissionRate ?? commissionShop)) / 100),
-                      ),
-                    )}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2.5">
-                {editingItemId && (
-                  <Button variant="outline" onClick={handleCancelEdit}>
-                    Hủy sửa
-                  </Button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleSaveItemFromForm}
-                  style={{ color: '#FFFFFF' }}
-                  className="flex items-center gap-2 rounded-xl bg-[#E53E8A] hover:bg-[#D42B76] !text-white px-5 py-2.5 text-sm font-bold shadow-sm transition active:scale-95"
-                >
-                  {editingItemId ? (
-                    <>
-                      <CheckCircle2 size={16} /> Lưu thay đổi
-                    </>
-                  ) : (
-                    <>
-                      <Plus size={16} /> Thêm sản phẩm
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Thumbnail preview if form has images */}
-            {itemForm.images.length > 0 && (
-              <div className="mt-4 pt-3 border-t border-border/50">
-                <p className="text-xs font-semibold text-text-secondary mb-2">Ảnh sản phẩm đang nhập:</p>
-                <div className="flex flex-wrap gap-2.5">
-                  {itemForm.images.map((url, idx) => (
-                    <div key={url} className="relative group rounded-lg overflow-hidden border border-border">
-                      <img src={url} alt={`Ảnh ${idx + 1}`} className="h-16 w-16 object-cover" />
-                      <button
-                        type="button"
-                        onClick={() => void handleRemoveFormImage(url)}
-                        title="Xóa ảnh này"
-                        className="absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 group-hover:opacity-100 transition"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </Card>
-
           {/* Card Danh sách sản phẩm dạng draft */}
           <Card
             className="!bg-surface-default !border-border"
@@ -1329,6 +1269,16 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
               </div>
             }
             description="Mỗi lần ấn thêm sản phẩm sẽ được lưu vào danh sách bên dưới. Bạn có thể xem lại, sửa hoặc xóa từng sản phẩm trước khi tạo hợp đồng."
+            actions={
+              <button
+                type="button"
+                onClick={handleOpenAddItemModal}
+                style={{ color: '#FFFFFF' }}
+                className="flex items-center gap-2 rounded-xl bg-[#E53E8A] hover:bg-[#D42B76] !text-white px-4 py-2 text-sm font-bold shadow-sm transition active:scale-95 shrink-0"
+              >
+                <Plus size={16} /> Thêm sản phẩm
+              </button>
+            }
           >
             {fieldErrors.items && (
               <div className="mb-4 rounded-xl border border-state-danger-border bg-state-danger-soft p-3 text-xs font-semibold text-state-danger">
@@ -1343,7 +1293,7 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
                 </div>
                 <h4 className="text-sm font-bold text-ink">Chưa có sản phẩm nào trong danh sách</h4>
                 <p className="mt-1 text-xs text-muted max-w-sm mx-auto">
-                  Hãy nhập thông tin sản phẩm vào form ở trên rồi bấm nút <strong className="text-brand-highlight">"Thêm sản phẩm"</strong> để bắt đầu tiếp nhận.
+                  Hãy bấm nút <strong className="text-brand-highlight">"Thêm sản phẩm"</strong> ở góc phải phía trên để nhập thông tin sản phẩm tiếp nhận.
                 </p>
               </div>
             ) : (
@@ -1461,9 +1411,10 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
                             </button>
                             <button
                               type="button"
-                              onClick={() => void handleRemoveItem(item.id)}
+                              onClick={() => setDeleteTarget(item)}
                               className="p-1.5 rounded-lg text-text-muted hover:text-state-danger hover:bg-state-danger-soft transition"
                               title="Xóa khỏi danh sách"
+                              aria-label={`Xóa ${item.name}`}
                             >
                               <Trash2 size={15} />
                             </button>
@@ -1532,6 +1483,525 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
         </div>
       </div>
 
+
+      <Modal
+        open={itemModalOpen}
+        onClose={() => {
+          if (!photoModalTarget && !uploadingFormImages) handleCloseItemModal();
+        }}
+        closeOnBackdrop={!photoModalTarget && !uploadingFormImages}
+        className="!w-[calc(100vw-2rem)] !max-w-5xl"
+        title={
+          <span className="inline-flex flex-wrap items-center gap-2.5">
+            <span>
+              {editingItemId ? 'Chỉnh sửa thông tin sản phẩm' : 'Thêm sản phẩm tiếp nhận'}
+            </span>
+            {editingItemId ? (
+              <Badge variant="warning">Đang chỉnh sửa</Badge>
+            ) : (
+              <Badge variant="brand">Mới</Badge>
+            )}
+          </span>
+        }
+        description="Nhập thông tin sản phẩm và tải ảnh, sau đó bấm thêm để lưu vào danh sách sản phẩm."
+        footer={
+          <div className="flex w-full flex-wrap items-center justify-between gap-3">
+            <div className="rounded-xl bg-brand-pink-surface px-3.5 py-2 border border-brand-pink-light/60">
+              <span className="text-xs text-muted">Dự kiến khách nhận: </span>
+              <span className="text-sm font-extrabold text-brand-highlight">
+                {formatVND(
+                  Math.round(
+                    itemForm.listedPrice *
+                    (intakeType === 'buyout'
+                      ? 0.5
+                      : (100 - (itemForm.commissionRate ?? commissionShop)) / 100),
+                  ),
+                )}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {!editingItemId && (itemForm.name || itemForm.brandId || itemForm.listedPrice > 0 || itemForm.description) && (
+                <Button variant="ghost" size="sm" onClick={() => { setItemForm(emptyItemForm(commissionShop)); setImageUploadError(null); }}>
+                  Làm mới ô nhập
+                </Button>
+              )}
+              <Button variant="outline" disabled={uploadingFormImages} onClick={editingItemId ? handleCancelEdit : handleCloseItemModal}>
+                {editingItemId ? 'Hủy sửa' : 'Hủy'}
+              </Button>
+              <Button
+                onClick={handleSaveItemFromForm}
+                disabled={uploadingFormImages}
+                startIcon={editingItemId ? <CheckCircle2 size={16} /> : <Plus size={16} />}
+              >
+                {editingItemId ? 'Lưu thay đổi' : 'Thêm sản phẩm'}
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        <div id="reception-item-form-section" className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] lg:divide-x lg:divide-border/70">
+          {/* Cột trái: Thông tin sản phẩm */}
+          <div className="pb-5 lg:pb-0 lg:pr-6 space-y-4">
+            <h3 className="text-sm font-bold text-ink">Thông tin sản phẩm</h3>
+
+            <Input
+              label="Tên sản phẩm *"
+              placeholder="VD: Áo khoác dạ nữ dáng dài..."
+              value={itemForm.name}
+              maxLength={200}
+              error={itemFormErrors.name}
+              onChange={event => {
+                const formatted = capitalizeFirstLetter(event.target.value);
+                setItemForm(prev => ({ ...prev, name: formatted }));
+                clearItemFormError('name');
+              }}
+            />
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Combobox
+                label="Thương hiệu *"
+                value={itemForm.brandId}
+                placeholder="Chọn thương hiệu"
+                error={itemFormErrors.brandId}
+                menuClassName="max-h-48"
+                options={brands.map(brand => ({ value: brand.id, label: brand.name }))}
+                onChange={value => {
+                  const brand = brands.find(b => b.id === value);
+                  if (brand) {
+                    const rate = brand.defaultCommissionRate > 0 ? brand.defaultCommissionRate : getTierDefaultCommissionRate(brand.tier, tierRates);
+                    setItemForm(prev => ({
+                      ...prev,
+                      brandId: brand.id,
+                      brand: brand.name,
+                      commissionRate: rate,
+                      commissionRateInput: String(rate),
+                    }));
+                    clearItemFormError('brandId');
+                    clearItemFormError('commissionRate');
+                  }
+                }}
+              />
+              <Combobox
+                label="Danh mục *"
+                value={itemForm.categoryId}
+                placeholder="Chọn danh mục"
+                error={itemFormErrors.categoryId}
+                menuClassName="max-h-48"
+                options={categories.map(category => ({ value: category.id, label: category.name }))}
+                onChange={value => {
+                  const cat = categories.find(c => c.id === value);
+                  setItemForm(prev => ({
+                    ...prev,
+                    categoryId: value,
+                    category: cat?.name || '',
+                  }));
+                  clearItemFormError('categoryId');
+                }}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Combobox
+                label="Kích thước *"
+                value={itemForm.size}
+                placeholder="Chọn kích thước"
+                error={itemFormErrors.size}
+                menuClassName="max-h-48"
+                options={COMMON_SIZES.map(value => ({ value, label: value }))}
+                onChange={value => {
+                  setItemForm(prev => ({ ...prev, size: value }));
+                  clearItemFormError('size');
+                }}
+              />
+              <Combobox
+                label="Chất liệu"
+                value={itemForm.material || ''}
+                placeholder="Chọn chất liệu"
+                menuClassName="max-h-48"
+                options={COMMON_MATERIALS.map(value => ({ value, label: value }))}
+                onChange={value => setItemForm(prev => ({ ...prev, material: value }))}
+              />
+            </div>
+
+            <div className={`grid grid-cols-1 gap-4 ${intakeType === 'consignment' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+              <SafeMoneyInput
+                label="Giá niêm yết (đ) *"
+                maxDigits={12}
+                value={itemForm.listedPrice > 0 ? itemForm.listedPrice : null}
+                error={itemFormErrors.listedPrice}
+                onChange={val => {
+                  setItemForm(prev => ({ ...prev, listedPrice: val ?? 0 }));
+                  clearItemFormError('listedPrice');
+                }}
+              />
+              <Input
+                label="Độ mới (%)"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="0 - 100"
+                maxLength={3}
+                value={itemForm.conditionPercentInput}
+                error={itemFormErrors.conditionPercent}
+                onCompositionStart={() => { percentComposingRef.current = true; }}
+                onCompositionEnd={event => {
+                  percentComposingRef.current = false;
+                  const digits = event.currentTarget.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 3);
+                  if (digits === '') {
+                    setItemForm(prev => ({ ...prev, conditionPercentInput: '', conditionPercent: 0 }));
+                    clearItemFormError('conditionPercent');
+                    return;
+                  }
+                  const num = Number(digits);
+                  setItemForm(prev => ({ ...prev, conditionPercentInput: digits, conditionPercent: num }));
+                  if (num > 100) setItemFormErrors(prev => ({ ...prev, conditionPercent: 'Độ mới từ 0% đến 100%.' }));
+                  else clearItemFormError('conditionPercent');
+                }}
+                onChange={event => {
+                  if (percentComposingRef.current || (event.nativeEvent as InputEvent | undefined)?.isComposing) {
+                    setItemForm(prev => ({ ...prev, conditionPercentInput: event.target.value }));
+                    return;
+                  }
+                  const digits = event.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 3);
+                  if (digits === '') {
+                    setItemForm(prev => ({ ...prev, conditionPercentInput: '', conditionPercent: 0 }));
+                    clearItemFormError('conditionPercent');
+                    return;
+                  }
+                  const num = Number(digits);
+                  if (num > 100) {
+                    setItemForm(prev => ({ ...prev, conditionPercentInput: digits, conditionPercent: num }));
+                    setItemFormErrors(prev => ({ ...prev, conditionPercent: 'Độ mới từ 0% đến 100%.' }));
+                    return;
+                  }
+                  setItemForm(prev => ({ ...prev, conditionPercentInput: digits, conditionPercent: num }));
+                  clearItemFormError('conditionPercent');
+                }}
+              />
+              {intakeType === 'consignment' && (
+                <Input
+                  label="Hoa hồng shop (%)"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="0 - 100"
+                  maxLength={6}
+                  value={itemForm.commissionRateInput}
+                  error={itemFormErrors.commissionRate}
+                  onCompositionStart={() => { commissionComposingRef.current = true; }}
+                  onCompositionEnd={event => {
+                    commissionComposingRef.current = false;
+                    const cleaned = event.currentTarget.value.replace(/,/g, '.').replace(/[^\d.]/g, '');
+                    const dotIdx = cleaned.indexOf('.');
+                    const rawWhole = (dotIdx >= 0 ? cleaned.slice(0, dotIdx) : cleaned).replace(/^0+(?=\d)/, '').slice(0, 3);
+                    const rawFrac = dotIdx >= 0 ? cleaned.slice(dotIdx + 1).replace(/\./g, '').slice(0, 2) : null;
+                    const normalized = rawFrac === null ? rawWhole : `${rawWhole || '0'}.${rawFrac}`;
+                    if (normalized === '') {
+                      setItemForm(prev => ({ ...prev, commissionRateInput: '', commissionRate: undefined }));
+                      clearItemFormError('commissionRate');
+                      return;
+                    }
+                    const parsed = Number(normalized);
+                    setItemForm(prev => ({
+                      ...prev,
+                      commissionRateInput: normalized,
+                      commissionRate: Number.isFinite(parsed) ? parsed : undefined,
+                    }));
+                    if (!Number.isFinite(parsed) || parsed > 100) {
+                      setItemFormErrors(prev => ({ ...prev, commissionRate: 'Hoa hồng shop từ 0% đến 100%.' }));
+                    } else {
+                      clearItemFormError('commissionRate');
+                    }
+                  }}
+                  onChange={event => {
+                    if (commissionComposingRef.current || (event.nativeEvent as InputEvent | undefined)?.isComposing) {
+                      setItemForm(prev => ({ ...prev, commissionRateInput: event.target.value }));
+                      return;
+                    }
+                    const cleaned = event.target.value.replace(/,/g, '.').replace(/[^\d.]/g, '');
+                    const dotIdx = cleaned.indexOf('.');
+                    const rawWhole = (dotIdx >= 0 ? cleaned.slice(0, dotIdx) : cleaned).replace(/^0+(?=\d)/, '').slice(0, 3);
+                    const rawFrac = dotIdx >= 0 ? cleaned.slice(dotIdx + 1).replace(/\./g, '').slice(0, 2) : null;
+                    const normalized = rawFrac === null ? rawWhole : `${rawWhole || '0'}.${rawFrac}`;
+                    if (normalized === '') {
+                      setItemForm(prev => ({ ...prev, commissionRateInput: '', commissionRate: undefined }));
+                      clearItemFormError('commissionRate');
+                      return;
+                    }
+                    const parsed = Number(normalized);
+                    setItemForm(prev => ({
+                      ...prev,
+                      commissionRateInput: normalized,
+                      commissionRate: Number.isFinite(parsed) ? parsed : undefined,
+                    }));
+                    if (!Number.isFinite(parsed) || parsed > 100) {
+                      setItemFormErrors(prev => ({ ...prev, commissionRate: 'Hoa hồng shop từ 0% đến 100%.' }));
+                    } else {
+                      clearItemFormError('commissionRate');
+                    }
+                  }}
+                />
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="reception-item-notes" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-ink">
+                Ghi chú thêm (nếu có)
+              </label>
+              <textarea
+                id="reception-item-notes"
+                rows={3}
+                maxLength={500}
+                value={itemForm.description}
+                onChange={event => setItemForm(prev => ({ ...prev, description: event.target.value }))}
+                placeholder="Ghi chú tình trạng hoặc mô tả sản phẩm..."
+                className="w-full rounded-xl border border-border bg-paper px-3.5 py-2.5 text-sm text-ink outline-none transition placeholder:text-muted focus:border-brand-pink-focus focus:ring-2 focus:ring-brand-pink/30"
+              />
+            </div>
+          </div>
+
+          {/* Cột phải: Hình ảnh sản phẩm & Thông tin dự kiến */}
+          <div className="min-w-0 pt-5 border-t border-border/70 lg:border-t-0 lg:pt-0 lg:pl-6 space-y-5">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-ink">Hình ảnh sản phẩm</h3>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  startIcon={<Camera size={14} />}
+                  onClick={() =>
+                    setPhotoModalTarget({
+                      id: 'form',
+                      name: itemForm.name || 'Sản phẩm',
+                      category: itemForm.category,
+                      size: itemForm.size,
+                      images: itemForm.images,
+                    })
+                  }
+                >
+                  Chụp camera
+                </Button>
+              </div>
+
+              <input
+                ref={modalFileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                className="hidden"
+                onChange={event => void handleUploadFormFiles(event.target.files)}
+              />
+
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => { if (!uploadingFormImages) modalFileInputRef.current?.click(); }}
+                onKeyDown={event => {
+                  if ((event.key === 'Enter' || event.key === ' ') && !uploadingFormImages) {
+                    event.preventDefault();
+                    modalFileInputRef.current?.click();
+                  }
+                }}
+                onDragOver={event => { event.preventDefault(); setDragOverImages(true); }}
+                onDragLeave={() => setDragOverImages(false)}
+                onDrop={event => {
+                  event.preventDefault();
+                  setDragOverImages(false);
+                  void handleUploadFormFiles(event.dataTransfer.files);
+                }}
+                className={`rounded-2xl border border-dashed px-4 py-6 text-center transition cursor-pointer ${
+                  dragOverImages
+                    ? 'border-brand-highlight bg-brand-pink-surface/70'
+                    : 'border-brand-pink/45 bg-brand-pink-surface/30 hover:border-brand-highlight hover:bg-brand-pink-surface/50'
+                } ${uploadingFormImages ? 'pointer-events-none opacity-70' : ''}`}
+              >
+                <div className="mx-auto mb-2.5 flex h-10 w-10 items-center justify-center rounded-full bg-brand-pink-light/70 text-brand-highlight">
+                  {uploadingFormImages ? <Loader2 size={20} className="animate-spin" /> : <UploadCloud size={20} />}
+                </div>
+                <p className="text-xs font-medium text-ink">
+                  {uploadingFormImages ? (
+                    'Đang tải ảnh lên...'
+                  ) : (
+                    <>
+                      Kéo thả ảnh vào đây hoặc <span className="font-bold text-brand-highlight">chọn tệp</span>
+                    </>
+                  )}
+                </p>
+                <p className="mt-1 text-[11px] text-muted">Hỗ trợ JPG, PNG (tối đa 10MB)</p>
+              </div>
+
+              {imageUploadError && (
+                <p role="alert" className="text-xs font-medium text-state-danger">
+                  {imageUploadError}
+                </p>
+              )}
+
+              {itemForm.images.length > 0 && (
+                <div className="space-y-2.5 pt-1">
+                  <div
+                    ref={imageStripRef}
+                    onScroll={() => {
+                      syncImageCarousel();
+                      setIsImageScrolling(true);
+                      if (imageScrollTimerRef.current) clearTimeout(imageScrollTimerRef.current);
+                      imageScrollTimerRef.current = setTimeout(() => setIsImageScrolling(false), 180);
+                    }}
+                    onWheel={(event) => {
+                      const el = event.currentTarget;
+                      if (el.scrollWidth > el.clientWidth && event.deltaY !== 0) {
+                        event.preventDefault();
+                        el.scrollBy({ left: event.deltaY, behavior: 'smooth' });
+                      }
+                    }}
+                    className="flex min-w-0 flex-nowrap items-center gap-2.5 overflow-x-auto scroll-smooth snap-x snap-mandatory py-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                  >
+                    <button
+                      type="button"
+                      disabled={uploadingFormImages}
+                      onClick={() => modalFileInputRef.current?.click()}
+                      title="Thêm ảnh"
+                      aria-label="Thêm ảnh sản phẩm"
+                      className="flex h-[70px] w-[70px] shrink-0 snap-start items-center justify-center rounded-xl border border-dashed border-brand-lavender/80 bg-white/80 text-brand-highlight transition duration-200 hover:border-brand-highlight hover:bg-brand-pink-surface active:scale-95 disabled:opacity-50"
+                    >
+                      <Plus size={18} />
+                    </button>
+                    {itemForm.images.map((url, idx) => (
+                      <div
+                        key={`${url}-${idx}`}
+                        className={`relative h-[70px] w-[70px] shrink-0 snap-start rounded-xl border border-border bg-white shadow-2xs transition-all duration-300 ease-out animate-inv-pop hover:-translate-y-0.5 hover:shadow-md ${
+                          isImageScrolling ? 'scale-[0.97] opacity-90' : 'scale-100 opacity-100'
+                        }`}
+                      >
+                        <img src={url} alt={`Ảnh ${idx + 1}`} className="h-full w-full rounded-xl object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveFormImage(url)}
+                          title="Xóa ảnh này"
+                          aria-label={`Xóa ảnh ${idx + 1}`}
+                          className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-white/95 text-ink shadow-sm transition hover:bg-state-danger-soft hover:text-state-danger"
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {hasImageOverflow && (
+                    <div className="flex items-center justify-center gap-1.5 pt-0.5" role="tablist" aria-label="Điều hướng ảnh sản phẩm">
+                      {([0, 1, 2] as const).map((dotIndex) => {
+                        const isActive = activeImageDot === dotIndex;
+                        return (
+                          <button
+                            key={dotIndex}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            aria-label={`Xem nhóm ảnh ${dotIndex + 1}`}
+                            onClick={() => scrollImageStripToDot(dotIndex)}
+                            className={`h-2 rounded-full transition-all duration-300 ease-out cursor-pointer ${
+                              isActive
+                                ? 'w-5 bg-brand-highlight shadow-2xs'
+                                : 'w-2 bg-brand-lavender/70 hover:bg-brand-pink/70'
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border border-brand-pink-light/80 bg-white shadow-2xs">
+              <div className="border-b border-brand-pink-light/60 bg-brand-pink-surface/80 px-4 py-2.5">
+                <h4 className="text-xs font-bold text-ink">Thông tin dự kiến</h4>
+              </div>
+              <div className="space-y-2.5 p-4 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-text-secondary">Giá niêm yết</span>
+                  <span className="font-semibold text-ink">{formatVND(itemForm.listedPrice || 0)}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-text-secondary">Độ mới (%)</span>
+                  <span className="font-semibold text-ink">{Number.isFinite(itemForm.conditionPercent) ? itemForm.conditionPercent : 0}%</span>
+                </div>
+                {intakeType === 'consignment' && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-text-secondary">Hoa hồng shop (%)</span>
+                    <span className="font-semibold text-ink">{itemForm.commissionRate ?? commissionShop}%</span>
+                  </div>
+                )}
+                <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-brand-pink-light/70 bg-brand-pink-surface/50 px-3.5 py-2.5">
+                  <span className="font-semibold text-ink">Số tiền dự kiến nhận</span>
+                  <span className="text-base font-extrabold text-brand-highlight">
+                    {formatVND(
+                      Math.round(
+                        itemForm.listedPrice *
+                        (intakeType === 'buyout'
+                          ? 0.5
+                          : (100 - (itemForm.commissionRate ?? commissionShop)) / 100),
+                      ),
+                    )}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        className="max-w-md"
+        title="Xác nhận xóa sản phẩm"
+        description="Sản phẩm sẽ bị gỡ khỏi danh sách tiếp nhận hiện tại."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>
+              Hủy
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (deleteTarget) {
+                  handleRemoveItem(deleteTarget.id);
+                }
+                setDeleteTarget(null);
+              }}
+            >
+              Xác nhận xóa
+            </Button>
+          </>
+        }
+      >
+        {deleteTarget && (
+          <div className="space-y-3 text-sm text-text-secondary">
+            <p>
+              Bạn có chắc chắn muốn xóa sản phẩm{' '}
+              <span className="font-bold text-ink">{deleteTarget.name}</span> khỏi danh sách không?
+            </p>
+            <div className="rounded-xl border border-brand-pink-light/70 bg-brand-pink-surface/40 px-3.5 py-2.5 text-xs space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-text-muted">Phân loại</span>
+                <span className="font-semibold text-ink">
+                  {[deleteTarget.brand, deleteTarget.category, deleteTarget.size]
+                    .filter(Boolean)
+                    .join(' · ') || '—'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-text-muted">Giá niêm yết</span>
+                <span className="font-bold text-brand-highlight">
+                  {formatVND(deleteTarget.listedPrice)}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {photoModalTarget && (
         <ItemPhotoModal

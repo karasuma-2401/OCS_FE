@@ -14,13 +14,14 @@ const draft = { ...config, consignmentDurationDays: '90', earlyWithdrawalFeeRate
 const approval = { enabled: false, threshold: 1000000, version: 'approval-v1' };
 
 function setup({ systemChanged = true, approvalChanged = true, canApprove = true, threshold = '2000000', approvalFailure = false } = {}) {
-  const slots = [config, { ...draft, consignmentDurationDays: systemChanged ? '120' : '90' }, false, false, '', '', false,
+  const slots = [config, { ...draft, consignmentDurationDays: systemChanged ? '120' : '90' }, false, false, '', false,
     approval, { enabled: approvalChanged, threshold: approvalChanged ? threshold : '1000000' }, false, '', false];
   let cursor = 0;
   let buttons = [];
   let panel;
   let fail = approvalFailure;
   const calls = [];
+  const toasts = [];
   const Wrap = ({ children }) => React.createElement('div', null, children);
   const module = { exports: {} };
   new Function('require', 'module', 'exports', code)(name => {
@@ -29,6 +30,7 @@ function setup({ systemChanged = true, approvalChanged = true, canApprove = true
       return [slots[index], value => { slots[index] = typeof value === 'function' ? value(slots[index]) : value; }];
     } };
     if (name === '@/context/AuthContext') return { useAuth: () => ({ user: { roles: ['Manager'] }, hasPermission: permission => permission !== 'products.approve' || canApprove }) };
+    if (name === '@/context/ToastContext') return { useToast: () => ({ success: msg => toasts.push(msg), error: () => {}, warning: () => {}, info: () => {}, brand: () => {}, show: () => {}, dismiss: () => {}, clear: () => {} }) };
     if (name === '@/api/systemConfig') return { systemConfigApi: { update: async value => { calls.push(['system', value]); return { ...value, version: 'system-v2' }; } } };
     if (name === '@/api/buyouts') return { buyoutsApi: { updateApprovalConfig: async value => {
       calls.push(['approval', value]);
@@ -59,7 +61,7 @@ function setup({ systemChanged = true, approvalChanged = true, canApprove = true
     render();
   };
   render();
-  return { calls, slots, render, button, save, panel: () => panel };
+  return { calls, slots, toasts, render, button, save, panel: () => panel };
 }
 
 test('one save updates both parameter groups with their own versions', async () => {
@@ -69,6 +71,7 @@ test('one save updates both parameter groups with their own versions', async () 
   assert.equal(view.calls[0][1].version, 'system-v1');
   assert.deepEqual(view.calls[1], ['approval', { enabled: true, threshold: 2000000, expectedVersion: 'approval-v1', reason: null }]);
   assert.equal(view.button('Lưu cấu hình').disabled, true);
+  assert.deepEqual(view.toasts, ['Đã lưu cấu hình hệ thống và ghi nhận vào nhật ký quản trị.']);
 });
 
 test('changing only automatic approval enables the common save and skips unchanged parameters', async () => {
@@ -97,11 +100,12 @@ test('partial failure retains unsaved approval changes and retries only that gro
   await view.save();
   assert.match(view.slots[4], /Đã lưu một phần cấu hình/);
   assert.equal(view.slots[0].version, 'system-v2');
-  assert.equal(view.slots[7].version, 'approval-v1');
-  assert.equal(view.slots[8].enabled, true);
+  assert.equal(view.slots[6].version, 'approval-v1');
+  assert.equal(view.slots[7].enabled, true);
   await view.save();
   assert.deepEqual(view.calls.map(([group]) => group), ['system', 'approval', 'approval']);
   assert.equal(view.button('Lưu cấu hình').disabled, true);
+  assert.deepEqual(view.toasts, ['Đã lưu cấu hình hệ thống và ghi nhận vào nhật ký quản trị.']);
 });
 
 test('cancel resets changes in both parameter groups', () => {
