@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Check, ClipboardList, Clock3, FileText, Plus, RefreshCw, Search, Send, ShieldCheck, X } from 'lucide-react';
+import { AlertTriangle, Check, ClipboardList, Clock3, FileText, Plus, RefreshCw, Search, Send, ShieldCheck, Upload, X } from 'lucide-react';
 import { incidentsApi, type IncidentProduct, type IncidentReport, type IncidentStatus, type IncidentType } from '@/api/incidents';
 import { parseProblemDetails } from '@/api/auth';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 import { screenPaths } from '@/auth/permissions';
 import { AlertBanner, Badge, Button, Card, Combobox, EmptyState, ErrorState, Input, Modal, PageHeaderCard, SkeletonLoading, Table, TableDetailButton, type BadgeVariant } from '@/components/shared';
 import { DecimalMoneyInput, parseDecimalMoney, toDecimalMoneyInput } from '@/components/shop/ContractMoneyInput';
@@ -12,7 +13,7 @@ import type { PagedResponse } from '@/api/products';
 import { Pagination } from '@/components/shared';
 import { getActionPresentation, getActorTypeLabel, parseAuditChanges } from '@/components/shop/audit-logs/auditLogLabels';
 
-const money = (value: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(value) + ' ₫';
+const money = (value: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(value) + ' ₫';
 const dateTime = (value: string | null) => value ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(value)) : '—';
 const statusText: Record<IncidentStatus, string> = {
   Pending: 'Chờ quản lý duyệt',
@@ -59,7 +60,6 @@ const productStatusText: Record<string, string> = {
   Cancelled: 'Đã hủy',
 };
 const textareaClass = 'mt-1.5 w-full rounded-control border border-border bg-white px-3 py-2 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-highlight';
-const fileClass = 'mt-1.5 block w-full rounded-control border border-border bg-white px-3 py-2 text-xs text-text-primary file:mr-3 file:rounded-control file:border-0 file:bg-brand-pink-surface file:px-3 file:py-1.5 file:font-semibold file:text-brand-ink';
 const errorText = (error: unknown) => {
   const problem = parseProblemDetails(error);
   const fieldError = Object.values(problem.errors ?? {}).flat().find(message => typeof message === 'string' && message.trim());
@@ -75,8 +75,9 @@ function EvidenceImage({ url }: { url: string }) {
     setSrc('');
     setFailed(false);
     void incidentsApi.readEvidence(url).then(blob => {
+      if (!active) return;
       current = URL.createObjectURL(blob);
-      if (active) setSrc(current);
+      setSrc(current);
     }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; if (current) URL.revokeObjectURL(current); };
   }, [url]);
@@ -94,8 +95,21 @@ function EvidenceStrip({ urls, onRemove }: { urls: string[]; onRemove?: (index: 
   )}</div>;
 }
 
+function EvidenceUpload({ label, busy, onUpload }: { label: string; busy: boolean; onUpload: (event: ChangeEvent<HTMLInputElement>) => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  return <div>
+    <span className="block text-xs font-bold uppercase tracking-wide text-ink">{label}</span>
+    <div className="mt-1.5 flex items-center gap-3 rounded-control border border-border bg-white px-3 py-2">
+      <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onChange={onUpload} className="sr-only" aria-label={label} tabIndex={-1} />
+      <Button variant="outline" size="sm" disabled={busy} onClick={() => inputRef.current?.click()} startIcon={<Upload size={15} />}>Chọn ảnh</Button>
+      <span className="text-xs text-muted">JPEG, PNG hoặc WebP</span>
+    </div>
+  </div>;
+}
+
 export function IncidentManagement() {
   const { hasPermission } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -181,6 +195,8 @@ export function IncidentManagement() {
       .then(report => {
         if (!active) return;
         setSelected(report);
+        setReviewNote('');
+        setRecheckReason('');
         setCompensation(toDecimalMoneyInput(report.agreedPrice));
         setResubmissionDescription(report.description);
         setNewEvidence([]);
@@ -226,9 +242,11 @@ export function IncidentManagement() {
       return next;
     });
   };
-  const refreshSelected = async (id: string, message: string) => {
-    const latest = await incidentsApi.detail(id);
-    setSelected(latest); setNotice(message); await Promise.all([load(), loadCounts()]);
+  const refreshSelected = async (updated: IncidentReport, message: string) => {
+    setSelected(updated);
+    setNotice(message);
+    setDetailRefresh(current => current + 1);
+    await Promise.all([load(), loadCounts()]);
   };
   const lookup = async (event: FormEvent) => {
     event.preventDefault(); setBusy(true); setError(''); setProduct(null);
@@ -238,12 +256,20 @@ export function IncidentManagement() {
   };
   const uploadEvidence = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []); event.target.value = '';
-    if (!files.length) return;
+    if (!files.length || busy) return;
+    const existingCount = isCreatePage ? 0 : selected?.evidenceUrls.length ?? 0;
+    if (existingCount + newEvidence.length + files.length > 10) {
+      toast.error('Tối đa 10 ảnh cho mỗi biên bản, bao gồm cả ảnh đã gửi.');
+      return;
+    }
     setBusy(true); setError('');
     try {
-      const uploaded = await Promise.all(files.map(file => incidentsApi.upload(file)));
-      setNewEvidence(current => [...current, ...uploaded.map(item => item.url)].slice(0, 10));
-    } catch (cause) { setError(errorText(cause)); }
+      const results = await Promise.allSettled(files.map(file => incidentsApi.upload(file)));
+      const uploaded = results.flatMap(result => result.status === 'fulfilled' ? [result.value.url] : []);
+      setNewEvidence(current => [...current, ...uploaded]);
+      const failed = results.find(result => result.status === 'rejected');
+      if (failed) toast.error(errorText(failed.reason));
+    }
     finally { setBusy(false); }
   };
   const create = async (event: FormEvent) => {
@@ -266,7 +292,11 @@ export function IncidentManagement() {
   const resubmit = async (event: FormEvent) => {
     event.preventDefault(); if (!selected || busy) return;
     setBusy(true); setError('');
-    try { await incidentsApi.resubmit(selected.id, { description: resubmissionDescription, evidenceUrls: newEvidence }); setNewEvidence([]); await refreshSelected(selected.id, 'Đã gửi thông tin bổ sung cho quản lý.'); }
+    try {
+      const updated = await incidentsApi.resubmit(selected.id, { description: resubmissionDescription, evidenceUrls: newEvidence });
+      setNewEvidence([]);
+      await refreshSelected(updated, 'Đã gửi thông tin bổ sung cho quản lý.');
+    }
     catch (cause) { setError(errorText(cause)); }
     finally { setBusy(false); }
   };
@@ -274,7 +304,11 @@ export function IncidentManagement() {
     event.preventDefault(); if (!selected || busy) return;
     const amount = parseDecimalMoney(compensation);
     if (amount === null || amount <= 0 || amount > selected.agreedPrice) {
-      setError(`Số tiền bồi thường phải từ 1 ₫ đến tối đa ${money(selected.agreedPrice)}.`);
+      setError(`Số tiền bồi thường phải lớn hơn 0 và tối đa ${money(selected.agreedPrice)}.`);
+      return;
+    }
+    if (amount < selected.agreedPrice && !reviewNote.trim()) {
+      setError('Cần ghi lý do khi bồi thường thấp hơn giá đã thỏa thuận.');
       return;
     }
     setBusy(true); setError('');
@@ -282,7 +316,7 @@ export function IncidentManagement() {
       const updated = await incidentsApi.approve(selected.id, amount, reviewNote);
       setReviewNote('');
       await refreshSelected(
-        selected.id,
+        updated,
         updated.payoutNumber
           ? `Đã duyệt mức bồi thường và lập lệnh chi ${updated.payoutNumber} (${payoutStateText[updated.payoutStatus ?? 'Pending']}).`
           : 'Đã duyệt biên bản. Khoản bồi thường sẽ xuất hiện trong quyết toán.',
@@ -294,7 +328,11 @@ export function IncidentManagement() {
   const requestRecheck = async (event: FormEvent) => {
     event.preventDefault(); if (!selected || busy) return;
     setBusy(true); setError('');
-    try { await incidentsApi.requestRecheck(selected.id, recheckReason); setRecheckReason(''); await refreshSelected(selected.id, 'Đã yêu cầu nhân viên kiểm tra và bổ sung. Sản phẩm vẫn được tạm giữ.'); }
+    try {
+      const updated = await incidentsApi.requestRecheck(selected.id, recheckReason);
+      setRecheckReason('');
+      await refreshSelected(updated, 'Đã yêu cầu nhân viên kiểm tra và bổ sung. Sản phẩm vẫn được tạm giữ.');
+    }
     catch (cause) { setError(errorText(cause)); }
     finally { setBusy(false); }
   };
@@ -316,7 +354,7 @@ export function IncidentManagement() {
     {isCreatePage ? (
       <Card className="!bg-white" title="Tra cứu sản phẩm" description="Tra cứu sản phẩm ký gửi đang bán trước khi ghi nhận sự cố.">
           <form onSubmit={lookup} className="flex flex-wrap items-end gap-2">
-            <div className="min-w-48 flex-1"><Input label="Barcode sản phẩm" value={barcode} onChange={event => setBarcode(event.target.value)} placeholder="Quét hoặc nhập barcode" /></div>
+            <div className="min-w-48 flex-1"><Input label="Barcode sản phẩm" value={barcode} disabled={busy} className="disabled:!bg-paper disabled:!opacity-100" onChange={event => { setBarcode(event.target.value); setProduct(null); }} placeholder="Quét hoặc nhập barcode" /></div>
             <Button type="submit" disabled={busy || !barcode.trim()} startIcon={<Search size={16} />}>Tra cứu</Button>
           </form>
           {product && <form onSubmit={create} className="mt-4 space-y-4 rounded-card border border-brand-lavender/40 bg-brand-pink-surface p-4">
@@ -336,7 +374,7 @@ export function IncidentManagement() {
                   { value: 'TagSwapped', label: 'Nhầm tem' },
                 ]}
               />
-              <label className="text-xs font-bold uppercase tracking-wide text-ink">Ảnh chứng cứ<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={uploadEvidence} className={fileClass} /></label>
+              <EvidenceUpload label="Ảnh chứng cứ (tối đa 10 ảnh)" busy={busy} onUpload={uploadEvidence} />
             </div>
             <label className="block text-xs font-bold uppercase tracking-wide text-ink">Mô tả<textarea value={description} onChange={event => setDescription(event.target.value)} maxLength={2000} rows={3} className={textareaClass} placeholder="Mô tả tình trạng và thời điểm phát hiện" /></label>
             {newEvidence.length > 0 && <EvidenceStrip urls={newEvidence} onRemove={index => setNewEvidence(current => current.filter((_, i) => i !== index))} />}
@@ -494,7 +532,7 @@ function IncidentDetail(props: {
     {recheck && <form onSubmit={props.onResubmit} className="space-y-3 rounded-card border border-brand-lavender/40 bg-brand-pink-surface p-4">
       <h4 className="font-bold text-brand-ink">Bổ sung theo yêu cầu quản lý</h4>
       <label className="block text-xs font-bold uppercase tracking-wide text-ink">Mô tả cập nhật<textarea value={props.resubmissionDescription} onChange={event => props.onResubmissionDescription(event.target.value)} maxLength={2000} rows={2} className={textareaClass} /></label>
-      <label className="block text-xs font-bold uppercase tracking-wide text-ink">Thêm ảnh chứng cứ<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={props.onUpload} className={fileClass} /></label>
+      <EvidenceUpload label={`Thêm ảnh chứng cứ (đã chọn ${report.evidenceUrls.length + props.evidence.length}/10)`} busy={busy} onUpload={props.onUpload} />
       {props.evidence.length > 0 && <EvidenceStrip urls={props.evidence} onRemove={props.onRemoveEvidence} />}
       <Button type="submit" disabled={busy || !props.resubmissionDescription.trim()} startIcon={<Send size={15} />}>Gửi bổ sung</Button>
     </form>}
@@ -511,7 +549,7 @@ function IncidentDetail(props: {
             const parsed = parseDecimalMoney(props.compensation);
             if (!props.compensation) return undefined;
             if (parsed === null || parsed <= 0 || parsed > report.agreedPrice) {
-              return `Số tiền hợp lệ từ 1 ₫ đến ${money(report.agreedPrice)}.`;
+              return `Số tiền phải lớn hơn 0 và tối đa ${money(report.agreedPrice)}.`;
             }
             return undefined;
           })()}
