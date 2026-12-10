@@ -46,3 +46,15 @@ test('incomplete historical contract is marked as reference and cannot be printe
   assert.match(html, /BẢN THAM KHẢO/);
   assert.match(html, /<button[^>]*disabled=""[^>]*>.*?In [/] lưu PDF/);
 });
+
+test('saved reception prints the same employee details and default organization as the signing preview', () => {
+  const html = renderToStaticMarkup(React.createElement(ReceptionPrintModal, {
+    open: true, onClose() {}, contract, items,
+    employee: { name: 'QA Staff', title: 'Staff', phone: '0900000001' },
+    template: { organizationName: '' },
+  }));
+  for (const value of ['QA Staff', 'Staff', '0900000001', 'CỬA HÀNG OLD CLOTHES STORE (OCS)']) {
+    assert.ok(html.includes(value), value);
+  }
+  assert.doesNotMatch(html, /Nhân viên tiếp nhận/);
+});

@@ -5,6 +5,7 @@ import { payoutDateTime } from '@/utils/customerPayouts';
 
 interface PayoutCountdownTimerProps {
   transferredAt?: string | null;
+  autoConfirmAt?: string | null;
   status: string;
   disputeStatus?: string | null;
   compact?: boolean;
@@ -13,6 +14,7 @@ interface PayoutCountdownTimerProps {
 
 export const PayoutCountdownTimer: React.FC<PayoutCountdownTimerProps> = ({
   transferredAt,
+  autoConfirmAt,
   status,
   disputeStatus,
   compact = false,
@@ -31,11 +33,11 @@ export const PayoutCountdownTimer: React.FC<PayoutCountdownTimerProps> = ({
     return () => clearInterval(timer);
   }, [status, disputeStatus]);
 
-  if (!transferredAt) {
+  if (!transferredAt && !autoConfirmAt) {
     return null;
   }
 
-  const remaining = getConfirmationTimeRemaining(transferredAt, now);
+  const remaining = getConfirmationTimeRemaining(transferredAt, now, autoConfirmAt);
 
   if (!remaining) {
     return null;
@@ -101,7 +103,7 @@ export const PayoutCountdownTimer: React.FC<PayoutCountdownTimerProps> = ({
       >
         <Clock size={18} className="mt-0.5 shrink-0 text-muted" />
         <div className="space-y-1">
-          <p className="font-bold text-ink">Đã hết thời hạn 48 giờ tự xác nhận</p>
+          <p className="font-bold text-ink">Đã hết thời hạn xác nhận</p>
           <p className="leading-relaxed text-muted">
             Thời hạn xác nhận đã kết thúc vào <strong>{payoutDateTime(remaining.deadline.toISOString())}</strong>.
             Hệ thống sẽ tự động hoàn tất quyết toán nếu không nhận được khiếu nại.
@@ -153,7 +155,7 @@ export const PayoutCountdownTimer: React.FC<PayoutCountdownTimerProps> = ({
           </span>
         </div>
         <p className="leading-relaxed text-muted">
-          Hạn chót: <strong>{payoutDateTime(remaining.deadline.toISOString())}</strong> (48 giờ sau khi chuyển khoản).
+          Hạn chót: <strong>{payoutDateTime(remaining.deadline.toISOString())}</strong>.
           Sau thời gian này, hệ thống sẽ tự động ghi nhận hoàn tất nếu bạn không gửi khiếu nại.
         </p>
       </div>

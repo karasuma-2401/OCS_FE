@@ -15,6 +15,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { customerPayoutsApi } from '@/api/customerPayouts';
+import { useToast } from '@/context/ToastContext';
 import type { CustomerPayoutDto } from '@/types/customerPayout';
 import { payoutMoney, payoutDateTime, payoutDate, parsePayoutError } from '@/utils/customerPayouts';
 import {
@@ -38,6 +39,7 @@ import {
 type TabKey = 'all' | 'pending' | 'disputed' | 'completed';
 
 export function CustomerPayoutConfirmationPage() {
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = (searchParams.get('tab') as TabKey) || 'all';
   const targetPayoutId = searchParams.get('id') || searchParams.get('payoutId');
@@ -46,7 +48,8 @@ export function CustomerPayoutConfirmationPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successToast, setSuccessToast] = useState<string | null>(null);
+  const summaryUnavailable = loading || Boolean(error);
+  const summaryMessage = loading ? 'Đang tải...' : 'Chưa tải được dữ liệu';
 
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -124,14 +127,16 @@ export function CustomerPayoutConfirmationPage() {
   // Handlers for successful actions
   const handleConfirmSuccess = (updated: CustomerPayoutDto) => {
     setPayouts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-    setSuccessToast(`Đã xác nhận nhận tiền thành công cho lệnh ${updated.payoutNumber}.`);
-    setTimeout(() => setSuccessToast(null), 6000);
+    toast.success('Đã xác nhận nhận tiền', {
+      description: `Lệnh ${updated.payoutNumber} đã hoàn tất.`, duration: 6000,
+    });
   };
 
   const handleDisputeSuccess = (updated: CustomerPayoutDto) => {
     setPayouts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-    setSuccessToast(`Đã gửi khiếu nại cho lệnh ${updated.payoutNumber}. Cửa hàng sẽ sớm phản hồi.`);
-    setTimeout(() => setSuccessToast(null), 6000);
+    toast.success('Đã gửi khiếu nại', {
+      description: `Lệnh ${updated.payoutNumber}. Cửa hàng sẽ kiểm tra và phản hồi.`, duration: 6000,
+    });
   };
 
   // Counts & stats
@@ -192,7 +197,7 @@ export function CustomerPayoutConfirmationPage() {
         <PageHeaderCard
           icon={<Banknote size={24} aria-hidden="true" />}
           title="Xác nhận giải ngân ký gửi"
-          description="Đối soát số tiền, bảng kê chi tiết và chứng từ chuyển khoản thực tế từ cửa hàng. Xác nhận 'Đã nhận tiền' hoặc gửi khiếu nại trong vòng 48 giờ."
+          description="Đối chiếu tiền nhận được với bảng kê và chứng từ. Xác nhận đã nhận tiền hoặc gửi khiếu nại trước hạn hiển thị trên từng lệnh."
           actions={
             <div className="flex items-center gap-2">
               <Button
@@ -215,18 +220,6 @@ export function CustomerPayoutConfirmationPage() {
           }
         />
       </div>
-
-      {/* Success notification banner */}
-      {successToast && (
-        <AlertBanner
-          variant="success"
-          message={successToast}
-          action={{
-            label: 'Đóng',
-            onClick: () => setSuccessToast(null),
-          }}
-        />
-      )}
 
       {/* Summary KPI Strip */}
       <section
@@ -253,10 +246,10 @@ export function CustomerPayoutConfirmationPage() {
               </span>
             </div>
             <p className="mt-1.5 text-2xl font-bold tabular-nums text-brand-highlight">
-              {payoutMoney(pendingTotalAmount)}
+              {summaryUnavailable ? '—' : payoutMoney(pendingTotalAmount)}
             </p>
             <p className="mt-0.5 text-[11px] font-medium text-ink tabular-nums">
-              {pendingConfirmationList.length} lệnh chờ đối soát
+              {summaryUnavailable ? summaryMessage : `${pendingConfirmationList.length} lệnh chờ đối soát`}
             </p>
           </Card>
         </button>
@@ -281,10 +274,10 @@ export function CustomerPayoutConfirmationPage() {
               </span>
             </div>
             <p className="mt-1.5 text-2xl font-bold tabular-nums text-state-warning-strong">
-              {disputedList.length} khiếu nại
+              {summaryUnavailable ? '—' : `${disputedList.length} khiếu nại`}
             </p>
             <p className="mt-0.5 text-[11px] font-medium text-ink tabular-nums">
-              {disputedList.length} lệnh đang chờ đối soát
+              {summaryUnavailable ? summaryMessage : `${disputedList.length} lệnh đang chờ đối soát`}
             </p>
           </Card>
         </button>
@@ -309,21 +302,21 @@ export function CustomerPayoutConfirmationPage() {
               </span>
             </div>
             <p className="mt-1.5 text-2xl font-bold tabular-nums text-state-success-strong">
-              {payoutMoney(completedTotalAmount)}
+              {summaryUnavailable ? '—' : payoutMoney(completedTotalAmount)}
             </p>
             <p className="mt-0.5 text-[11px] font-medium text-ink tabular-nums">
-              {completedList.length} lệnh đã quyết toán
+              {summaryUnavailable ? summaryMessage : `${completedList.length} lệnh đã quyết toán`}
             </p>
           </Card>
         </button>
       </section>
 
-      {/* 48-Hour Confirmation Policy Note */}
+      {/* Confirmation policy */}
       <AlertBanner
         variant="info"
         icon={<HelpCircle size={18} />}
         title="Quy chế đối soát & xác nhận giải ngân"
-        message="Khi cửa hàng chuyển khoản giải ngân thành công, bạn sẽ nhận được thông báo kèm chứng từ thực tế. Bạn có 48 giờ để kiểm tra tài khoản, đối chiếu bảng kê và bấm “Đã nhận tiền” hoặc bấm “Khiếu nại” nếu có sai lệch. Sau 48 giờ, nếu không có khiếu nại, hệ thống sẽ tự động ghi nhận quyết toán hoàn tất theo quy chế ký gửi."
+        message="Sau khi cửa hàng chuyển khoản, hãy kiểm tra tài khoản và đối chiếu bảng kê, chứng từ. Bấm “Đã nhận tiền” khi đã nhận đủ, hoặc “Khiếu nại” nếu có sai lệch. Hạn xác nhận được hiển thị trên từng lệnh; quá hạn, hệ thống có thể tự động hoàn tất nếu không có khiếu nại đang mở."
       />
 
       {/* Filter Tabs & Search Bar */}
@@ -352,7 +345,7 @@ export function CustomerPayoutConfirmationPage() {
                   activeTab === tab.key ? 'bg-white/20 text-white' : 'bg-border/60 text-muted'
                 }`}
               >
-                {tab.count}
+                {summaryUnavailable ? '—' : tab.count}
               </span>
             </button>
           ))}
@@ -455,10 +448,11 @@ export function CustomerPayoutConfirmationPage() {
                     />
                   </div>
 
-                  {/* 48h Countdown Badge */}
+                  {/* Confirmation deadline */}
                   <div className="rounded-xl bg-surface-dashboard/70 p-2.5">
                     <PayoutCountdownTimer
                       transferredAt={payout.transferredAt}
+                      autoConfirmAt={payout.autoConfirmAt}
                       status={payout.status}
                       disputeStatus={payout.disputeStatus}
                       compact
@@ -528,7 +522,7 @@ export function CustomerPayoutConfirmationPage() {
                   {payout.status === 'Completed' && !payout.customerConfirmedAt && (
                     <p className="text-[11px] text-muted flex items-center gap-1">
                       <Clock size={13} className="shrink-0" />
-                      <span>Tự động hoàn tất sau 48h</span>
+                      <span>Đã được hệ thống tự động hoàn tất</span>
                     </p>
                   )}
                 </div>
@@ -581,12 +575,13 @@ export function CustomerPayoutConfirmationPage() {
         open={Boolean(detailPayout)}
         payout={detailPayout}
         onClose={handleCloseDetail}
-        onOpenConfirm={(p) => setConfirmPayout(p)}
-        onOpenDispute={(p) => setDisputePayout(p)}
+        onOpenConfirm={(p) => { handleCloseDetail(); setConfirmPayout(p); }}
+        onOpenDispute={(p) => { handleCloseDetail(); setDisputePayout(p); }}
       />
 
       {/* Confirm Received Modal */}
       <ConfirmReceivedModal
+        key={confirmPayout?.id ?? 'confirm-closed'}
         open={Boolean(confirmPayout)}
         payout={confirmPayout}
         onClose={() => setConfirmPayout(null)}
@@ -595,6 +590,7 @@ export function CustomerPayoutConfirmationPage() {
 
       {/* Dispute Modal */}
       <DisputePayoutModal
+        key={disputePayout?.id ?? 'dispute-closed'}
         open={Boolean(disputePayout)}
         payout={disputePayout}
         onClose={() => setDisputePayout(null)}

@@ -2029,6 +2029,7 @@ export const ConsignmentReceptionModal: React.FC<ConsignmentReceptionModalProps>
           terms={receptionTemplate?.effectiveTerms || receptionTemplate?.defaultTerms}
           note={batchNote}
           template={receptionTemplate}
+          employee={{ name: user?.fullName || 'Nhân viên tiếp nhận', title: user?.roles?.[0] || 'Nhân viên tiếp nhận', phone: user?.phoneNumber }}
           customerDetails={{ email: customerEmail, identity: customerExtra.identityNumber, address: customerExtra.address, bankCode: customerExtra.bankCode, bankAccount: customerExtra.bankAccountNumber, bankHolder: customerExtra.bankAccountHolderName }}
         />
       )}

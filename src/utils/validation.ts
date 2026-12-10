@@ -87,3 +87,10 @@ export function validateConfirmPassword(password: string, confirmPassword: strin
   return null;
 }
 
+export function validateConsignmentItemCount(value: string): string | null {
+  const count = Number(value.trim());
+  return /^\d+$/.test(value.trim()) && Number.isInteger(count) && count >= 1 && count <= 50
+    ? null
+    : 'Vui lòng nhập số món từ 1 đến 50.';
+}
+
