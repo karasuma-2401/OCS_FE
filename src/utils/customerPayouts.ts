@@ -59,7 +59,7 @@ export function getPayoutStatusDisplay(
       label: 'Chờ bạn xác nhận',
       variant: 'payment',
       badgeTone: 'payment',
-      description: 'Cửa hàng đã chuyển khoản thành công. Vui lòng đối soát và bấm Đã nhận tiền trong vòng 48h.',
+      description: 'Cửa hàng đã chuyển khoản thành công. Vui lòng đối soát và bấm Đã nhận tiền trước hạn hiển thị trên lệnh.',
     };
   }
 
@@ -179,6 +179,14 @@ export function parsePayoutError(error: unknown): string {
   if (response?.data?.errors) {
     const messages = Object.values(response.data.errors).flat();
     if (messages.length > 0) return messages.join('; ');
+  }
+
+  const requestError = error as { code?: string; message?: string } | null;
+  if (!response && ['ECONNABORTED', 'ETIMEDOUT'].includes(requestError?.code ?? '')) {
+    return 'Yêu cầu mất quá nhiều thời gian. Vui lòng thử lại.';
+  }
+  if (!response && (requestError?.code === 'ERR_NETWORK' || /^(Network Error|Failed to fetch|Load failed)$/i.test(requestError?.message ?? ''))) {
+    return 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra đường truyền mạng và thử lại.';
   }
 
   if (error instanceof Error && error.message) return error.message;

@@ -6,7 +6,6 @@ import { payoutMoney, parsePayoutError } from '@/utils/customerPayouts';
 import { Modal } from '@/components/shared/Modal';
 import { Button } from '@/components/shared/Button';
 import { Input } from '@/components/shared/Input';
-import { AlertBanner } from '@/components/shared/AlertBanner';
 
 interface ConfirmReceivedModalProps {
   open: boolean;
@@ -28,6 +27,11 @@ export const ConfirmReceivedModal: React.FC<ConfirmReceivedModalProps> = ({
   if (!payout) return null;
 
   const handleConfirm = async () => {
+    if (loading) return;
+    if (note.trim().length > 1000) {
+      setError('Ghi chú xác nhận tối đa 1.000 ký tự.');
+      return;
+    }
     setLoading(true);
     setError(null);
 
@@ -51,6 +55,8 @@ export const ConfirmReceivedModal: React.FC<ConfirmReceivedModalProps> = ({
       title="Xác nhận đã nhận tiền giải ngân"
       description={`Lệnh giải ngân ${payout.payoutNumber} thuộc hợp đồng ${payout.contractNumber}`}
       className="!max-w-md"
+      disabled={loading}
+      error={error}
       footer={
         <div className="flex items-center justify-end gap-2 w-full">
           <Button variant="outline" size="sm" onClick={onClose} disabled={loading}>
@@ -69,8 +75,6 @@ export const ConfirmReceivedModal: React.FC<ConfirmReceivedModalProps> = ({
       }
     >
       <div className="space-y-4">
-        {error && <AlertBanner variant="error" message={error} />}
-
         {/* Amount display card */}
         <div className="rounded-2xl border border-brand-lavender/40 bg-brand-pink-surface p-4 text-center">
           <p className="text-xs font-semibold text-text-secondary">
@@ -115,7 +119,9 @@ export const ConfirmReceivedModal: React.FC<ConfirmReceivedModalProps> = ({
             id="confirm-note"
             placeholder="Ví dụ: Đã nhận đủ tiền lúc 10h sáng, cảm ơn shop!"
             value={note}
-            onChange={(e) => setNote(e.target.value)}
+            maxLength={1000}
+            helperText="Tối đa 1.000 ký tự."
+            onChange={(e) => { setNote(e.target.value); setError(null); }}
             disabled={loading}
           />
         </div>

@@ -26,6 +26,7 @@ export interface CustomerPayoutDto {
   createdAt: string;
   approvedAt?: string | null;
   transferredAt?: string | null;
+  autoConfirmAt?: string | null;
   customerConfirmedAt?: string | null;
   completedAt?: string | null;
   lines: SettlementLineDto[];
@@ -58,9 +59,13 @@ export const CONFIRMATION_WINDOW_HOURS = 48;
 
 /**
  * Calculates remaining confirmation time in milliseconds.
- * Confirmation window is 48 hours from transferredAt.
+ * Use the deadline saved by the server; retain the default for legacy responses.
  */
-export function getConfirmationDeadline(transferredAt: string | null | undefined): Date | null {
+export function getConfirmationDeadline(transferredAt: string | null | undefined, autoConfirmAt?: string | null): Date | null {
+  if (autoConfirmAt) {
+    const deadline = new Date(autoConfirmAt);
+    if (!Number.isNaN(deadline.getTime())) return deadline;
+  }
   if (!transferredAt) return null;
   const transferred = new Date(transferredAt);
   if (Number.isNaN(transferred.getTime())) return null;
@@ -79,9 +84,10 @@ export interface ConfirmationTimeRemaining {
 
 export function getConfirmationTimeRemaining(
   transferredAt: string | null | undefined,
-  now: Date = new Date()
+  now: Date = new Date(),
+  autoConfirmAt?: string | null
 ): ConfirmationTimeRemaining | null {
-  const deadline = getConfirmationDeadline(transferredAt);
+  const deadline = getConfirmationDeadline(transferredAt, autoConfirmAt);
   if (!deadline) return null;
 
   const diffMs = deadline.getTime() - now.getTime();
@@ -111,7 +117,7 @@ export function getConfirmationTimeRemaining(
   } else if (totalHours > 0) {
     formattedText = `Còn ${totalHours} giờ ${minutes} phút`;
   } else {
-    formattedText = `Còn ${minutes} phút`;
+    formattedText = minutes > 0 ? `Còn ${minutes} phút` : 'Còn dưới 1 phút';
   }
 
   return {

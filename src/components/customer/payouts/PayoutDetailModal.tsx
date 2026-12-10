@@ -87,9 +87,10 @@ export const PayoutDetailModal: React.FC<PayoutDetailModalProps> = ({
           <PayoutStatusBadge status={payout.status} disputeStatus={payout.disputeStatus} />
         </div>
 
-        {/* 48h Confirmation Deadline Countdown */}
+        {/* Confirmation deadline */}
         <PayoutCountdownTimer
           transferredAt={payout.transferredAt}
+          autoConfirmAt={payout.autoConfirmAt}
           status={payout.status}
           disputeStatus={payout.disputeStatus}
         />
@@ -108,8 +109,7 @@ export const PayoutDetailModal: React.FC<PayoutDetailModalProps> = ({
               ) : (
                 <p className="leading-relaxed text-state-success-strong/90">
                   Khoản giải ngân đã được hệ thống tự động xác nhận hoàn tất vào lúc{' '}
-                  <strong>{payoutDateTime(payout.completedAt)}</strong> theo quy định 48 giờ sau khi chuyển
-                  khoản.
+                  <strong>{payoutDateTime(payout.completedAt)}</strong> theo thời hạn xác nhận của lệnh chi.
                 </p>
               )}
             </div>

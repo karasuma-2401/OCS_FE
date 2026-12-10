@@ -83,6 +83,19 @@ test('getConfirmationTimeRemaining reports days, hours, and formatted text accur
   assert.equal(remaining3.formattedText, 'Đã hết hạn xác nhận');
 });
 
+test('confirmation countdown uses the saved server deadline and handles the final minute', () => {
+  const { getConfirmationDeadline, getConfirmationTimeRemaining } = loadModule('../src/types/customerPayout.ts');
+  const transfer = '2026-12-10T10:00:00Z';
+  const deadline = '2026-12-10T18:00:00Z';
+  assert.equal(getConfirmationDeadline(transfer, deadline).toISOString(), deadline.replace('Z', '.000Z'));
+  assert.equal(getConfirmationDeadline(null, deadline).toISOString(), '2026-12-10T18:00:00.000Z');
+  const remaining = getConfirmationTimeRemaining(transfer, new Date('2026-12-10T12:00:00Z'), deadline);
+  assert.equal(remaining.formattedText, 'Còn 6 giờ 0 phút');
+  assert.equal(getConfirmationTimeRemaining(transfer, new Date('2026-12-10T17:59:30Z'), deadline).formattedText, 'Còn dưới 1 phút');
+  assert.equal(getConfirmationTimeRemaining(transfer, new Date(deadline), deadline).isExpired, true);
+  assert.equal(getConfirmationDeadline(transfer, 'invalid').toISOString(), '2026-12-12T10:00:00.000Z');
+});
+
 // 2. Test status display and line item formatting
 test('getPayoutStatusDisplay handles all payout and dispute statuses correctly', () => {
   const { getPayoutStatusDisplay } = loadModule('../src/utils/customerPayouts.ts');
@@ -91,6 +104,7 @@ test('getPayoutStatusDisplay handles all payout and dispute statuses correctly',
   const s1 = getPayoutStatusDisplay('Transferred', null);
   assert.equal(s1.label, 'Chờ bạn xác nhận');
   assert.equal(s1.variant, 'payment');
+  assert.doesNotMatch(s1.description, /48\s*(?:h|giờ)/);
 
   // Transferred with open dispute -> dispute pause
   const s2 = getPayoutStatusDisplay('Transferred', 'Open');
@@ -144,6 +158,8 @@ test('getLineTypeDisplay assigns correct sign, badge variant, and Vietnamese lab
 
 test('parsePayoutError maps RFC 7807 problem details and status codes cleanly', () => {
   const { parsePayoutError } = loadModule('../src/utils/customerPayouts.ts');
+  assert.equal(parsePayoutError(new Error('Network Error')), 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra đường truyền mạng và thử lại.');
+  assert.equal(parsePayoutError({ code: 'ECONNABORTED', message: 'timeout of 30000ms exceeded' }), 'Yêu cầu mất quá nhiều thời gian. Vui lòng thử lại.');
 
   assert.equal(
     parsePayoutError({ response: { status: 401 } }),
@@ -161,6 +177,28 @@ test('parsePayoutError maps RFC 7807 problem details and status codes cleanly', 
     parsePayoutError({ response: { status: 500 } }),
     'Hệ thống máy chủ tạm thời bận. Vui lòng thử lại sau giây lát.'
   );
+});
+
+test('loading payouts never presents unknown balances as zero', () => {
+  const { CustomerPayoutConfirmationPage } = loadModule('../src/pages/CustomerPayoutConfirmationPage.tsx', {
+    'react-router-dom': { useSearchParams: () => [new URLSearchParams(), () => {}], Link: ({ to, children }) => React.createElement('a', { href: to }, children) },
+    '@/context/ToastContext': { useToast: () => ({ success() {} }) },
+    '@/api/customerPayouts': { customerPayoutsApi: {} },
+    '@/utils/customerPayouts': loadModule('../src/utils/customerPayouts.ts'),
+    '@/components/shared': {
+      Button: ({ children }) => React.createElement('button', null, children),
+      Card: ({ children }) => React.createElement('div', null, children),
+      Input: ({ placeholder }) => React.createElement('input', { placeholder }),
+      PageHeaderCard: ({ title, description, actions }) => React.createElement('header', null, title, description, actions),
+      SkeletonLoading: () => React.createElement('p', null, 'Đang tải danh sách giải ngân...'),
+      EmptyState: () => null, ErrorState: () => null,
+      AlertBanner: ({ message }) => React.createElement('p', null, message),
+    },
+    '@/components/customer/payouts': { PayoutStatusBadge: () => null, PayoutCountdownTimer: () => null, PayoutDetailModal: () => null, ConfirmReceivedModal: () => null, DisputePayoutModal: () => null },
+  });
+  const html = renderToStaticMarkup(React.createElement(CustomerPayoutConfirmationPage));
+  assert.match(html, /Đang tải/);
+  assert.doesNotMatch(html, /0 ₫|0 lệnh|0 khiếu nại/);
 });
 
 // 3. Test customerPayoutsApi calls endpoints with expected methods and paths
@@ -235,7 +273,9 @@ test('PayoutCountdownTimer renders active countdown, paused state during dispute
     })
   );
   assert.match(activeHtml, /Thời hạn xác nhận:/);
-  assert.match(activeHtml, /48 giờ sau khi chuyển khoản/);
+  const { getConfirmationDeadline } = loadModule('../src/types/customerPayout.ts');
+  const { payoutDateTime } = loadModule('../src/utils/customerPayouts.ts');
+  assert.ok(activeHtml.includes(payoutDateTime(getConfirmationDeadline(transferTime).toISOString())));
 
   // Paused countdown when dispute is Open
   const disputeHtml = renderToStaticMarkup(
@@ -258,8 +298,52 @@ test('PayoutCountdownTimer renders active countdown, paused state during dispute
       compact: false,
     })
   );
-  assert.match(expiredHtml, /Đã hết thời hạn 48 giờ tự xác nhận/);
+  assert.match(expiredHtml, /Đã hết thời hạn xác nhận/);
 });
+
+test('countdown renders the server deadline without promising a fixed 48-hour period', () => {
+  const { PayoutCountdownTimer } = loadModule('../src/components/customer/payouts/PayoutCountdownTimer.tsx', {
+    '@/types/customerPayout': loadModule('../src/types/customerPayout.ts'),
+    '@/utils/customerPayouts': loadModule('../src/utils/customerPayouts.ts'),
+  });
+  const html = renderToStaticMarkup(React.createElement(PayoutCountdownTimer, {
+    transferredAt: new Date(Date.now() - 2 * 3600000).toISOString(),
+    autoConfirmAt: new Date(Date.now() + 6 * 3600000).toISOString(),
+    status: 'Transferred',
+  }));
+  assert.match(html, /Còn [56] giờ/);
+  assert.doesNotMatch(html, /48 giờ|ngày/);
+});
+
+for (const componentName of ['ConfirmReceivedModal', 'DisputePayoutModal']) {
+  test(`${componentName} locks dismissal during submission and caps notes at the API limit`, () => {
+    const originalDocument = globalThis.document;
+    globalThis.document = { body: {} };
+    try {
+      const { Modal } = loadModule('../src/components/shared/Modal.tsx', {
+        'react-dom': { createPortal: element => element },
+        './InlineError': { InlineError: ({ children }) => React.createElement('p', null, children) },
+        './Loading': { Loading: () => null },
+        './joinClasses': { joinClasses: (...values) => values.filter(Boolean).join(' ') },
+      });
+      const { [componentName]: Component } = loadModule(`../src/components/customer/payouts/${componentName}.tsx`, {
+        react: { ...React, useState: initial => [typeof initial === 'boolean' ? true : initial, () => {}] },
+        '@/types/customerPayout': {},
+        '@/api/customerPayouts': { customerPayoutsApi: {} },
+        '@/utils/customerPayouts': loadModule('../src/utils/customerPayouts.ts'),
+        '@/components/shared/Modal': { Modal },
+        '@/components/shared/Button': { Button: ({ children, loading, disabled }) => React.createElement('button', { disabled: disabled || loading }, children) },
+        '@/components/shared/Input': { Input: ({ helperText, ...props }) => React.createElement('input', props) },
+      });
+      const html = renderToStaticMarkup(React.createElement(Component, {
+        open: true, payout: { id: 'payout-1', payoutNumber: 'PO-001', contractNumber: 'HD-001', totalAmount: 800000 }, onClose() {}, onSuccess() {},
+      }));
+      assert.match(html, /<button[^>]*disabled=""[^>]*aria-label="Đóng hộp thoại"/);
+      assert.match(html, /<fieldset disabled=""/);
+      assert.match(html, /maxLength="1000"/);
+    } finally { globalThis.document = originalDocument; }
+  });
+}
 
 test('PayoutStatementTable accurately displays line items and computes financial totals', () => {
   const { PayoutStatementTable } = loadModule(

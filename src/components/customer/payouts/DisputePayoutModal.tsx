@@ -5,7 +5,6 @@ import { customerPayoutsApi } from '@/api/customerPayouts';
 import { parsePayoutError } from '@/utils/customerPayouts';
 import { Modal } from '@/components/shared/Modal';
 import { Button } from '@/components/shared/Button';
-import { AlertBanner } from '@/components/shared/AlertBanner';
 
 interface DisputePayoutModalProps {
   open: boolean;
@@ -34,15 +33,19 @@ export const DisputePayoutModal: React.FC<DisputePayoutModalProps> = ({
   if (!payout) return null;
 
   const handleSelectChip = (text: string) => {
-    if (!reason.trim()) {
-      setReason(text);
-    } else if (!reason.includes(text)) {
-      setReason((prev) => `${prev.trim()}\n- ${text}`);
+    if (loading || reason.includes(text)) return;
+    const next = reason.trim() ? `${reason.trim()}\n- ${text}` : text;
+    if (next.length > 1000) {
+      setError('Lý do khiếu nại tối đa 1000 ký tự.');
+      return;
     }
+    setReason(next);
+    setError(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     if (!reason.trim()) {
       setError('Vui lòng nhập lý do khiếu nại để cửa hàng kiểm tra và hỗ trợ bạn.');
       return;
@@ -75,6 +78,8 @@ export const DisputePayoutModal: React.FC<DisputePayoutModalProps> = ({
       title="Gửi khiếu nại lệnh giải ngân"
       description={`Lệnh ${payout.payoutNumber} · Hợp đồng ${payout.contractNumber}`}
       className="!max-w-lg"
+      disabled={loading}
+      error={error}
       footer={
         <div className="flex items-center justify-end gap-2 w-full">
           <Button variant="outline" size="sm" onClick={onClose} disabled={loading}>
@@ -94,15 +99,13 @@ export const DisputePayoutModal: React.FC<DisputePayoutModalProps> = ({
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {error && <AlertBanner variant="error" message={error} />}
-
         {/* Advisory notice */}
         <div className="flex items-start gap-3 rounded-xl border border-state-warning-border bg-state-warning-soft p-3.5 text-xs text-state-warning-strong">
           <ShieldAlert size={18} className="shrink-0 mt-0.5 text-state-warning-icon" />
           <div className="space-y-1">
             <p className="font-bold text-state-warning-strong">Quy trình xử lý khiếu nại</p>
             <p className="leading-relaxed text-state-warning-strong/90">
-              Khi bạn gửi khiếu nại, thời hạn 48 giờ tự động hoàn tất sẽ được{' '}
+              Khi bạn gửi khiếu nại, thời hạn tự động hoàn tất sẽ được{' '}
               <strong>tạm dừng ngay lập tức</strong>. Bộ phận kế toán của cửa hàng sẽ liên hệ ngân
               hàng đối soát chứng từ và phản hồi cho bạn trong thời gian sớm nhất.
             </p>
@@ -120,6 +123,8 @@ export const DisputePayoutModal: React.FC<DisputePayoutModalProps> = ({
                   type="button"
                   key={chipText}
                   onClick={() => handleSelectChip(chipText)}
+                  disabled={loading}
+                  aria-pressed={isSelected}
                   className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs transition ${
                     isSelected
                       ? 'border-state-warning-border bg-state-warning-muted font-semibold text-state-warning-strong'
@@ -136,12 +141,12 @@ export const DisputePayoutModal: React.FC<DisputePayoutModalProps> = ({
 
         {/* Reason textarea */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <label htmlFor="dispute-reason" className="block text-xs font-semibold text-text-secondary">
               Mô tả chi tiết nội dung khiếu nại <span className="text-state-danger">*</span>
             </label>
             <span
-              className={`text-[11px] font-mono tabular-nums ${
+              className={`shrink-0 text-[11px] font-mono tabular-nums ${
                 reason.length > 1000 ? 'text-state-danger font-bold' : 'text-muted'
               }`}
             >
@@ -151,8 +156,9 @@ export const DisputePayoutModal: React.FC<DisputePayoutModalProps> = ({
           <textarea
             id="dispute-reason"
             rows={4}
+            maxLength={1000}
             value={reason}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => { setReason(e.target.value); setError(null); }}
             disabled={loading}
             placeholder="Vui lòng cung cấp chi tiết: Ví dụ số tiền nhận được thiếu so với bảng kê, hoặc chưa thấy giao dịch vào tài khoản lúc..."
             className="w-full rounded-control border border-border bg-white p-3 text-xs text-ink placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-highlight disabled:opacity-50"
