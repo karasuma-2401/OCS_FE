@@ -61,6 +61,8 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
   const notificationsRef = React.useRef<Notification[]>(notifications);
   notificationsRef.current = notifications;
   const limitRef = React.useRef(50);
+  const loadedLimit = React.useRef(50);
+  const listRequest = React.useRef(0);
   const toastRef = React.useRef(toast);
   toastRef.current = toast;
 
@@ -92,6 +94,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
 
   const fetchNotifications = useCallback(
     async (limit?: number) => {
+      const request = ++listRequest.current;
       if (!user?.id) {
         setNotifications([]);
         setUnreadCount(0);
@@ -99,17 +102,22 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       }
       const nextLimit = limit !== undefined ? Math.min(200, Math.max(1, limit)) : limitRef.current;
       limitRef.current = nextLimit;
-      setCurrentLimit(nextLimit);
       try {
         setLoading(true);
         const res = await notificationApi.getMyNotifications(nextLimit);
+        if (request !== listRequest.current) return;
+        loadedLimit.current = nextLimit;
+        setCurrentLimit(nextLimit);
         setNotifications(res.data);
         setUnreadCount(res.unreadCount);
         setError(null);
       } catch {
-        setError('Không thể tải thông báo. Vui lòng thử lại.');
+        if (request === listRequest.current) {
+          limitRef.current = loadedLimit.current;
+          setError('Không thể tải thông báo. Vui lòng thử lại.');
+        }
       } finally {
-        setLoading(false);
+        if (request === listRequest.current) setLoading(false);
       }
     },
     [user?.id],
@@ -204,10 +212,14 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
   );
 
   useEffect(() => {
+    setNotifications([]);
+    setUnreadCount(0);
+    setCurrentLimit(50);
+    limitRef.current = 50;
+    loadedLimit.current = 50;
+    setError(null);
     if (!user?.id) {
-      setNotifications([]);
-      setUnreadCount(0);
-      setError(null);
+      setLoading(false);
       return;
     }
 
@@ -225,6 +237,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     window.addEventListener('ocs:notification:refresh', handleCustomRefresh);
 
     return () => {
+      listRequest.current++;
       window.clearInterval(interval);
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener('ocs:notification:refresh', handleCustomRefresh);

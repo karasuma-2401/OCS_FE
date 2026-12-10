@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { History, RotateCcw, Save, Settings2, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 import { systemConfigApi, type SystemConfig } from '@/api/systemConfig';
 import { buyoutsApi, type BuyoutApprovalConfig } from '@/api/buyouts';
 import { parseProblemDetails } from '@/api/auth';
@@ -13,7 +14,6 @@ import {
   Modal,
   PageHeaderCard,
   SkeletonLoading,
-  Toast,
 } from '@/components/shared';
 import { FunctionPermissions } from './FunctionPermissions';
 import { BuyoutApprovalConfigPanel, type BuyoutApprovalDraft } from './buyout/BuyoutApprovalConfigPanel';
@@ -128,7 +128,7 @@ function SystemParametersPanel({ canUpdate }: { canUpdate: boolean }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [toastMsg, setToastMsg] = useState('');
+  const toast = useToast();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [approvalConfig, setApprovalConfig] = useState<BuyoutApprovalConfig | null>(null);
   const [approvalDraft, setApprovalDraft] = useState<BuyoutApprovalDraft | null>(null);
@@ -216,7 +216,6 @@ function SystemParametersPanel({ canUpdate }: { canUpdate: boolean }) {
 
     setSaving(true);
     setError('');
-    setToastMsg('');
     let savedAny = false;
     try {
       if (systemDirty && parsed) {
@@ -231,7 +230,7 @@ function SystemParametersPanel({ canUpdate }: { canUpdate: boolean }) {
         setApprovalDraft(toApprovalDraft(saved));
       }
       setConfirmOpen(false);
-      setToastMsg('Đã lưu cấu hình hệ thống và ghi nhận vào nhật ký quản trị.');
+      toast.success('Đã lưu cấu hình hệ thống và ghi nhận vào nhật ký quản trị.');
     } catch (err) {
       setConfirmOpen(false);
       const problem = parseProblemDetails(err);
@@ -258,7 +257,7 @@ function SystemParametersPanel({ canUpdate }: { canUpdate: boolean }) {
         description="Thiết lập thời hạn ký gửi, hoa hồng, phí rút sớm, thời gian xác nhận tất toán và tự duyệt thu mua đứt."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" size="sm" startIcon={<RotateCcw size={15} />} onClick={() => { setNeedsReload(false); setToastMsg(''); void load(); void loadApproval(); }} disabled={loading || approvalLoading || saving}>
+          <Button variant="ghost" size="sm" startIcon={<RotateCcw size={15} />} onClick={() => { setNeedsReload(false); void load(); void loadApproval(); }} disabled={loading || approvalLoading || saving}>
             Tải lại
           </Button>
           {(canUpdate || (canReadBuyoutConfig && canUpdateBuyoutConfig)) && <>
@@ -272,7 +271,6 @@ function SystemParametersPanel({ canUpdate }: { canUpdate: boolean }) {
         }
       />
 
-      {toastMsg && <Toast variant="success" message={toastMsg} onClose={() => setToastMsg('')} />}
       {error && <AlertBanner variant="error" message={error} />}
 
       {loading && !draft ? (

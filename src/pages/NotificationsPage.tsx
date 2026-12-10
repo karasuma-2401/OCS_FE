@@ -95,7 +95,8 @@ export const NotificationsPage: React.FC = () => {
   const error = center?.error ?? null;
   const fcm = center?.fcm;
 
-  const { todayUnreadCount, opsCount, financeCount, unreadCategories } = useMemo(() => {
+  const { readCount, todayUnreadCount, opsCount, financeCount, unreadCategories } = useMemo(() => {
+    let read = 0;
     let todayUnread = 0;
     let ops = 0;
     let finance = 0;
@@ -106,12 +107,13 @@ export const NotificationsPage: React.FC = () => {
       if (!item.isRead) {
         unreadSet.add(cat);
         if (isNotificationToday(item.sentAt)) todayUnread += 1;
-      }
+      } else read++;
       if (cat === 'Appointment' || cat === 'Consignment') ops += 1;
       if (cat === 'Buyout' || cat === 'Payment') finance += 1;
     }
 
     return {
+      readCount: read,
       todayUnreadCount: todayUnread,
       opsCount: ops,
       financeCount: finance,
@@ -124,9 +126,9 @@ export const NotificationsPage: React.FC = () => {
       { key: 'all', label: 'Tất cả', count: notifications.length },
       { key: 'unread', label: 'Chưa đọc', count: unreadCount },
       { key: 'today_unread', label: 'Hôm nay chưa đọc', count: todayUnreadCount },
-      { key: 'read', label: 'Đã đọc', count: Math.max(0, notifications.length - unreadCount) },
+      { key: 'read', label: 'Đã đọc', count: readCount },
     ],
-    [notifications.length, unreadCount, todayUnreadCount],
+    [notifications.length, unreadCount, todayUnreadCount, readCount],
   );
 
   // Keep sliding pill synchronized across responsive layouts & count updates
@@ -415,6 +417,11 @@ export const NotificationsPage: React.FC = () => {
       };
     }
     if (readFilter === 'unread') {
+      if (unreadCount > 0) return {
+        title: 'Chưa có tin chưa đọc trong danh sách đã tải',
+        description: `Hộp thư còn ${unreadCount} tin chưa đọc.`,
+        showReset: true,
+      };
       return {
         title: 'Bạn đã đọc hết tất cả thông báo',
         description: 'Mọi cập nhật quan trọng đều đã được đánh dấu đã đọc.',
@@ -440,7 +447,7 @@ export const NotificationsPage: React.FC = () => {
       description: 'Khi có lịch hẹn mới, cập nhật hợp đồng ký gửi, thu mua hoặc thanh toán, thông báo sẽ xuất hiện tại đây.',
       showReset: false,
     };
-  }, [searchQuery, categoryFilter, summaryPreset, readFilter]);
+  }, [searchQuery, categoryFilter, summaryPreset, readFilter, unreadCount]);
 
   const splitOpen = viewMode === 'split' && selectedNotification !== null;
 
@@ -942,22 +949,14 @@ export const NotificationsPage: React.FC = () => {
                   </div>
                 </section>
               ))}
-
-              {center?.canLoadMore && (
-                <div className="flex flex-col items-center gap-2 border-t border-border/70 px-4 py-4">
-                  <p className="text-xs text-muted">
-                    Đang hiển thị {notifications.length} thông báo gần nhất
-                  </p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    loading={loading}
-                    onClick={() => void center.loadMore()}
-                  >
-                    Tải thêm thông báo (tối đa 200 tin)
-                  </Button>
-                </div>
-              )}
+            </div>
+          )}
+          {center?.canLoadMore && (
+            <div className="flex flex-col items-center gap-2 border-t border-border/70 px-4 py-4">
+              <p className="text-xs text-muted">Đã tải {notifications.length} thông báo gần nhất</p>
+              <Button variant="outline" size="sm" loading={loading} onClick={() => void center.loadMore()}>
+                Tải thêm thông báo (tối đa 200 tin)
+              </Button>
             </div>
           )}
         </Card>
