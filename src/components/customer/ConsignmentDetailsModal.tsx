@@ -266,6 +266,7 @@ function CustomerPayouts({
                 {payout.status === 'Transferred' && (
                   <PayoutCountdownTimer
                     transferredAt={payout.transferredAt}
+                    autoConfirmAt={payout.autoConfirmAt}
                     status={payout.status}
                     disputeStatus={payout.disputeStatus}
                   />
@@ -406,6 +407,7 @@ function CustomerPayouts({
       )}
 
       <ConfirmReceivedModal
+        key={confirmPayout?.id ?? 'confirm-closed'}
         open={Boolean(confirmPayout)}
         payout={confirmPayout}
         onClose={() => setConfirmPayout(null)}
@@ -413,6 +415,7 @@ function CustomerPayouts({
       />
 
       <DisputePayoutModal
+        key={disputePayout?.id ?? 'dispute-closed'}
         open={Boolean(disputePayout)}
         payout={disputePayout}
         onClose={() => setDisputePayout(null)}

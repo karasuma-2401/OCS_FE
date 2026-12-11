@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Sparkles,
@@ -14,6 +14,7 @@ import { parseProblemDetails } from '@/api/auth';
 import type { TimeSlot, Appointment } from '@/types';
 import { AlertBanner, Button, Modal, SkeletonLoading } from '@/components/shared';
 import { useToast } from '@/context/ToastContext';
+import { validateConsignmentItemCount } from '@/utils/validation';
 
 interface ConsignBookingProps {
   onBookingSuccess?: (appointment: Appointment) => void;
@@ -41,9 +42,13 @@ export function ConsignBooking({
   const [timeSlots, setTimeSlots] = useState<TimeSlot[]>([]);
   const [selectedSlotId, setSelectedSlotId] = useState<string>('');
   const [itemCount, setItemCount] = useState<string>('');
+  const [itemCountError, setItemCountError] = useState<string | null>(null);
+  const itemCountRef = useRef<HTMLInputElement>(null);
+  const formId = useId();
   const [note, setNote] = useState<string>('');
 
-  const [loadingSlots, setLoadingSlots] = useState<boolean>(false);
+  const [loadingSlots, setLoadingSlots] = useState<boolean>(true);
+  const [slotsRefreshKey, setSlotsRefreshKey] = useState<number>(0);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successAppointment, setSuccessAppointment] = useState<Appointment | null>(null);
@@ -99,22 +104,23 @@ export function ConsignBooking({
     return () => {
       isMounted = false;
     };
-  }, [selectedDateString]);
+  }, [selectedDateString, slotsRefreshKey]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+    const countError = validateConsignmentItemCount(itemCount);
+    if (countError) {
+      setItemCountError(countError);
+      itemCountRef.current?.focus();
+      return;
+    }
     if (!selectedSlotId) {
       setErrorMsg('Vui lòng chọn khung giờ hẹn.');
       return;
     }
 
-    if (!itemCount.trim()) {
-      setErrorMsg('Vui lòng nhập số món dự kiến.');
-      return;
-    }
-
-    const parsedCount = parseInt(itemCount, 10);
-    const safeCount = Number.isNaN(parsedCount) || parsedCount < 1 ? 1 : Math.min(50, parsedCount);
+    const parsedCount = Number(itemCount.trim());
 
     setSubmitting(true);
     setErrorMsg(null);
@@ -123,12 +129,18 @@ export function ConsignBooking({
       const created = await appointmentApi.createAppointment({
         appointmentDate: selectedDateString,
         timeSlotId: selectedSlotId,
-        estimatedItemCount: safeCount,
+        estimatedItemCount: parsedCount,
         note: note.trim() || undefined,
         submissionMethod: 0, // Mang trực tiếp tại cửa hàng
       });
 
       setSuccessAppointment(created);
+      setNote('');
+      setItemCount('');
+      setCurrentYear(today.getFullYear());
+      setCurrentMonth(today.getMonth() + 1);
+      setSelectedDay(today.getDate());
+      setSlotsRefreshKey((k) => k + 1);
       toast.success('Đặt lịch hẹn ký gửi thành công!', {
         description: `Mã lịch hẹn: ${created.trackingNumber} (${created.timeSlotDisplay})`,
       });
@@ -162,12 +174,13 @@ export function ConsignBooking({
       )}
 
       {/* Main 2-Column Grid */}
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <form noValidate onSubmit={handleSubmit}>
+        <fieldset disabled={submitting} className="grid min-w-0 grid-cols-1 gap-6 border-0 p-0 lg:grid-cols-12">
         {/* Left Column (7 cols): Step 1 & Step 2 */}
         <div className="lg:col-span-7 xl:col-span-7 space-y-6">
           {/* Block 1: Chọn ngày ký gửi */}
           <div className="rounded-3xl border border-border/70 bg-white p-6 shadow-xs space-y-5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#E53E8A] text-xs font-bold text-white shadow-xs">
                   1
@@ -255,7 +268,7 @@ export function ConsignBooking({
 
           {/* Block 2: Khung giờ ngày DD/MM */}
           <div className="rounded-3xl border border-border/70 bg-white p-6 shadow-xs space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#E53E8A] text-xs font-bold text-white shadow-xs">
                   2
@@ -286,6 +299,7 @@ export function ConsignBooking({
                         key={slot.id}
                         type="button"
                         disabled={!isAvailable}
+                        aria-pressed={isSelected}
                         onClick={() => setSelectedSlotId(slot.id)}
                         className={`flex flex-col items-center justify-center py-3.5 px-4 rounded-2xl border text-center transition-all ${!isAvailable
                             ? 'border-border/60 bg-surface text-text-muted/60 cursor-not-allowed opacity-80'
@@ -306,7 +320,7 @@ export function ConsignBooking({
                             }`}
                         >
                           {!isAvailable
-                            ? 'Hết chỗ'
+                            ? 'Không còn nhận lịch'
                             : isSelected
                               ? 'Đang chọn'
                               : `Còn ${slot.availableCount} chỗ`}
@@ -315,6 +329,9 @@ export function ConsignBooking({
                     );
                   })}
                 </div>
+              )}
+              {!loadingSlots && !errorMsg && availableCountNumber === 0 && (
+                <p className="text-sm text-muted" role="status">Ngày này không còn khung giờ nhận đồ. Vui lòng chọn ngày khác hoặc liên hệ cửa hàng.</p>
               )}
             </div>
           </div>
@@ -329,39 +346,36 @@ export function ConsignBooking({
 
             {/* Field 1: Số món dự kiến (chỉ nhập và hiển thị số, ban đầu để hint) */}
             <div>
-              <label className="block text-xs font-bold text-brand-ink mb-1.5">
+              <label htmlFor={`${formId}-count`} className="block text-xs font-bold text-brand-ink mb-1.5">
                 Số món dự kiến *
               </label>
               <input
+                id={`${formId}-count`}
+                ref={itemCountRef}
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
                 value={itemCount}
+                required
+                aria-invalid={Boolean(itemCountError) || undefined}
+                aria-describedby={`${formId}-count-help`}
                 onChange={(e) => {
-                  const val = e.target.value.replace(/\D/g, '');
-                  setItemCount(val);
-                }}
-                onBlur={() => {
-                  if (!itemCount.trim()) return;
-                  const num = parseInt(itemCount, 10);
-                  if (Number.isNaN(num) || num < 1) {
-                    setItemCount('1');
-                  } else if (num > 50) {
-                    setItemCount('50');
-                  } else {
-                    setItemCount(String(num));
-                  }
+                  setItemCount(e.target.value);
+                  setItemCountError(null);
                 }}
                 placeholder="Ví dụ: 1"
                 className="w-full rounded-xl border border-border bg-paper px-3.5 py-2.5 text-sm font-bold text-brand-ink outline-none transition placeholder:text-muted/70 focus:border-brand-pink-focus focus:ring-2 focus:ring-brand-pink/25"
               />
+              <p id={`${formId}-count-help`} role={itemCountError ? 'alert' : undefined} className={`mt-1.5 text-xs ${itemCountError ? 'text-state-danger' : 'text-muted'}`}>
+                {itemCountError || 'Nhập từ 1 đến 50 món.'}
+              </p>
             </div>
 
             {/* Field 2: Hình thức tiếp nhận (Chỉ hiển thị 1 hình thức trực tiếp tại shop, bỏ combobox) */}
             <div>
-              <label className="block text-xs font-bold text-brand-ink mb-1.5">
+              <p className="block text-xs font-bold text-brand-ink mb-1.5">
                 Hình thức tiếp nhận
-              </label>
+              </p>
               <div className="flex items-center gap-2.5 rounded-xl border border-border bg-paper px-3.5 py-2.5 text-sm font-semibold text-brand-ink">
                 <Store size={18} className="text-brand-highlight shrink-0" />
                 <span>Mang trực tiếp tại cửa hàng</span>
@@ -370,11 +384,13 @@ export function ConsignBooking({
 
             {/* Field 3: Ghi chú */}
             <div>
-              <label className="block text-xs font-bold text-brand-ink mb-1.5">
+              <label htmlFor={`${formId}-note`} className="block text-xs font-bold text-brand-ink mb-1.5">
                 Ghi chú
               </label>
               <input
+                id={`${formId}-note`}
                 type="text"
+                maxLength={1000}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Quần áo và một túi xách..."
@@ -426,6 +442,7 @@ export function ConsignBooking({
             </div>
           </div>
         </div>
+        </fieldset>
       </form>
 
       {/* Booking Success Modal */}
@@ -436,7 +453,7 @@ export function ConsignBooking({
           title="Đặt lịch hẹn thành công!"
           description="Lịch hẹn ký gửi của bạn đã được ghi nhận vào hệ thống."
           footer={
-            <div className="flex justify-end gap-2">
+            <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button
                 variant="outline"
                 onClick={() => setSuccessAppointment(null)}
@@ -491,7 +508,7 @@ export function ConsignBooking({
             </div>
 
             <p className="text-center text-xs text-text-muted">
-              Dữ liệu đã được lưu trữ bền vững trên máy chủ. Tải lại trang (F5) lịch hẹn vẫn còn nguyên vẹn trong tài khoản của bạn.
+              Bạn có thể xem lại và quản lý lịch hẹn trong mục “Lịch hẹn của tôi”.
             </p>
           </div>
         </Modal>

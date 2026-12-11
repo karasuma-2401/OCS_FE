@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { verifyOtp, resendOtp, parseProblemDetails } from '@/api/auth';
 import { Button, AlertBanner } from '@/components/shared';
+import { fillOtpDigits, deleteOtpDigit } from '@/utils/otp';
 import { MailCheck, ArrowLeft, RefreshCw, CheckCircle2, AlertCircle, Clock, ShieldAlert } from 'lucide-react';
 
 interface OtpLocationState {
@@ -103,24 +104,22 @@ export const VerifyOtpPage: React.FC = () => {
       return;
     }
 
-    const singleDigit = cleaned.slice(-1);
-    const nextDigits = [...digits];
-    nextDigits[index] = singleDigit;
-    setDigits(nextDigits);
+    const result = fillOtpDigits(digits, cleaned, index)!;
+    setDigits(result.digits);
     setErrorMessage(null);
 
     // Focus next box if available
-    if (index < 5) {
-      inputRefs.current[index + 1]?.focus();
-    }
+    inputRefs.current[result.focusIndex]?.focus();
   };
 
   // Handle keyboard navigation (Backspace, Left/Right arrows)
   const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Backspace') {
-      if (!digits[index] && index > 0) {
-        inputRefs.current[index - 1]?.focus();
-      }
+      e.preventDefault();
+      const result = deleteOtpDigit(digits, index);
+      setDigits(result.digits);
+      setErrorMessage(null);
+      inputRefs.current[result.focusIndex]?.focus();
     } else if (e.key === 'ArrowLeft' && index > 0) {
       inputRefs.current[index - 1]?.focus();
     } else if (e.key === 'ArrowRight' && index < 5) {
@@ -129,22 +128,13 @@ export const VerifyOtpPage: React.FC = () => {
   };
 
   // Handle paste full 6-digit code
-  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+  const handlePaste = (index: number, e: React.ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault();
-    const pastedText = e.clipboardData.getData('text');
-    const numericChars = pastedText.replace(/\D/g, '').slice(0, 6);
-    if (!numericChars) return;
-
-    const nextDigits = [...digits];
-    for (let i = 0; i < 6; i++) {
-      nextDigits[i] = numericChars[i] || '';
-    }
-    setDigits(nextDigits);
+    const result = fillOtpDigits(digits, e.clipboardData.getData('text'), index);
+    if (!result) return;
+    setDigits(result.digits);
     setErrorMessage(null);
-
-    // Focus on the next empty box or the last box
-    const focusIndex = Math.min(numericChars.length, 5);
-    inputRefs.current[focusIndex]?.focus();
+    inputRefs.current[result.focusIndex]?.focus();
   };
 
   useEffect(() => {
@@ -341,7 +331,7 @@ export const VerifyOtpPage: React.FC = () => {
             <p className="block text-xs font-bold text-brand-ink text-center mb-3">
               Nhập mã xác thực 6 chữ số
             </p>
-            <div className={authStyles.otpGrid} onPaste={handlePaste}>
+            <div className={authStyles.otpGrid}>
               {digits.map((digit, index) => (
                 <input
                   key={index}
@@ -351,11 +341,13 @@ export const VerifyOtpPage: React.FC = () => {
                   type="text"
                   inputMode="numeric"
                   autoComplete={index === 0 ? 'one-time-code' : 'off'}
-                  maxLength={1}
+                  maxLength={6}
                   value={digit}
                   disabled={isVerifying || isResending || isExpired}
                   onChange={(e) => handleDigitChange(index, e.target.value)}
+                  onPaste={(e) => handlePaste(index, e)}
                   onKeyDown={(e) => handleKeyDown(index, e)}
+                  onFocus={(e) => e.currentTarget.select()}
                   className={`${authStyles.otpInput} ${digit ? authStyles.otpFilled : ''} ${isExpired ? 'opacity-60' : ''}`}
                   aria-label={`Số thứ ${index + 1}`}
                 />

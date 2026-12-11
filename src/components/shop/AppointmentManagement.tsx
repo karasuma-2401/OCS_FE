@@ -93,7 +93,7 @@ export function AppointmentManagement({ onSwitchRole }: { onSwitchRole?: () => v
     { key: 'tracking', header: 'Mã hẹn', accessor: 'trackingNumber' },
     { key: 'customer', header: 'Khách hàng', render: item => <><strong>{item.customerName}</strong><br /><span className="text-xs text-muted">{item.customerPhone}</span></> },
     { key: 'count', header: 'Số món', accessor: 'estimatedItemCount' },
-    { key: 'status', header: 'Trạng thái', render: item => <Badge variant={item.status === 'Completed' ? 'success' : item.status === 'Cancelled' || item.status === 'NoShow' ? 'danger' : 'neutral'}>{labels[item.status]}</Badge> },
+    { key: 'status', header: 'Trạng thái', render: item => <Badge variant={item.status === 'Completed' ? 'success' : item.status === 'Scheduled' ? 'info' : item.status === 'CheckedIn' ? 'brand' : item.status === 'Cancelled' || item.status === 'NoShow' ? 'danger' : 'neutral'}>{labels[item.status]}</Badge> },
     { key: 'action', header: <span className="sr-only">Thao tác</span>, render: item => <DetailIconButton label={`Xem chi tiết lịch ${item.trackingNumber}`} onClick={() => selectAppointment(item)} /> },
   ];
 
