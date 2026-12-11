@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Package, RotateCcw, Search } from 'lucide-react';
 import { searchMyConsignments, type Consignment, type ConsignmentSearchResponse } from '@/api/consignments';
+import { customerPayoutsApi } from '@/api/customerPayouts';
+import type { CustomerPayoutDto } from '@/types/customerPayout';
+import { payoutMoney } from '@/utils/customerPayouts';
 import { ConsignmentDetailsModal } from '@/components/customer/ConsignmentDetailsModal';
 import { ConsignmentProductStatusSummary } from '@/components/customer/ConsignmentProductStatus';
 import { Badge, Button, Combobox, DatePicker, EmptyState, ErrorState, Input, PageHeaderCard, Pagination, Skeleton, SkeletonLoading, Table, TableDetailButton, type BadgeVariant, type TableColumn } from '@/components/shared';
@@ -15,6 +18,42 @@ type Filters = typeof emptyFilters;
 const contractStatuses: Record<string, [string, BadgeVariant]> = {
   Active: ['Đang hiệu lực', 'success'], Completed: ['Đã hoàn tất', 'info'], Cancelled: ['Đã hủy', 'danger'],
 };
+function getContractPayoutSummary(contractPayouts: CustomerPayoutDto[]): {
+  variant: BadgeVariant;
+  label: string;
+  subLabel: string | null;
+} {
+  const pending = contractPayouts.filter(p => p.status === 'Transferred' && p.disputeStatus !== 'Open');
+  if (pending.length > 0) {
+    const pendingSum = pending.reduce((sum, p) => sum + (p.totalAmount || 0), 0);
+    return {
+      variant: 'payment',
+      label: 'Chờ xác nhận',
+      subLabel: `${payoutMoney(pendingSum)} · ${pending.length} lệnh`,
+    };
+  }
+  const disputed = contractPayouts.filter(p => p.disputeStatus === 'Open');
+  if (disputed.length > 0) {
+    return {
+      variant: 'warning',
+      label: 'Đang khiếu nại',
+      subLabel: `${disputed.length} khiếu nại`,
+    };
+  }
+  const completed = contractPayouts.filter(p => p.status === 'Completed');
+  if (completed.length > 0) {
+    return {
+      variant: 'success',
+      label: 'Đã giải ngân',
+      subLabel: `${completed.length} đợt hoàn tất`,
+    };
+  }
+  return {
+    variant: 'neutral',
+    label: 'Chưa giải ngân',
+    subLabel: null,
+  };
+}
 const money = (value: number | null) => value == null ? 'Chưa có thông tin' : `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(value)} ₫`;
 const date = (value: string) => {
   const parsed = new Date(value);
@@ -34,13 +73,14 @@ function ConsignmentPageSkeleton() {
         <div className="flex flex-wrap gap-2"><Skeleton className="h-10 w-36 rounded-xl" /><Skeleton className="h-10 w-52 rounded-xl" /></div>
         <Skeleton className="h-3 w-64 max-w-full" />
       </div>
-      <div className="overflow-hidden"><div className="min-w-[840px]"><div className="grid grid-cols-7 gap-4 bg-surface-dashboard/70 px-4 py-4">{Array.from({ length: 7 }, (_, index) => <Skeleton key={index} className="h-3 w-4/5" />)}</div>{Array.from({ length: 4 }, (_, row) => <div key={row} className="grid grid-cols-7 items-center gap-4 border-t border-border px-4 py-4">{Array.from({ length: 7 }, (_, column) => <div key={column} className="space-y-2"><Skeleton className={`h-4 ${column === 0 ? 'w-4/5' : column === 6 ? 'w-16' : 'w-3/4'}`} />{column === 0 && <Skeleton className="h-3 w-1/2" />}</div>)}</div>)}</div></div>
+      <div className="overflow-hidden"><div className="min-w-[920px]"><div className="grid grid-cols-8 gap-4 bg-surface-dashboard/70 px-4 py-4">{Array.from({ length: 8 }, (_, index) => <Skeleton key={index} className="h-3 w-4/5" />)}</div>{Array.from({ length: 4 }, (_, row) => <div key={row} className="grid grid-cols-8 items-center gap-4 border-t border-border px-4 py-4">{Array.from({ length: 8 }, (_, column) => <div key={column} className="space-y-2"><Skeleton className={`h-4 ${column === 0 ? 'w-4/5' : column === 7 ? 'w-16' : 'w-3/4'}`} />{column === 0 && <Skeleton className="h-3 w-1/2" />}</div>)}</div>)}</div></div>
     </div>
   </div>;
 }
 
 export function ConsignmentTrackingPage() {
   const [data, setData] = useState<ConsignmentSearchResponse | null>(null);
+  const [payouts, setPayouts] = useState<CustomerPayoutDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<number | null>(null);
   const [draft, setDraft] = useState<Filters>(emptyFilters);
@@ -52,6 +92,15 @@ export function ConsignmentTrackingPage() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const hasFilters = Boolean(filters.query || filters.status !== 'all' || filters.signedFrom || filters.signedTo || filters.expiresFrom || filters.expiresTo || draft.query || draft.status !== 'all' || draft.signedFrom || draft.signedTo || draft.expiresFrom || draft.expiresTo);
   const selectedItem = detailsOpen ? data?.items.find(item => item.contractId === selectedContractId) ?? null : null;
+  const payoutsByContractId = useMemo(() => {
+    const map = new Map<string, CustomerPayoutDto[]>();
+    for (const payout of payouts) {
+      const list = map.get(payout.contractId);
+      if (list) list.push(payout);
+      else map.set(payout.contractId, [payout]);
+    }
+    return map;
+  }, [payouts]);
   const openContract = (contractId: string) => { setSelectedContractId(contractId); setDetailsOpen(true); };
   const updateDraft = (field: keyof Filters, value: string) => setDraft(current => ({ ...current, [field]: value }));
   const clearFilters = () => { setDraft(emptyFilters); setFilters({ ...emptyFilters }); setDateKey(key => key + 1); setPage(1); setDetailsOpen(false); setSelectedContractId(null); };
@@ -62,6 +111,19 @@ export function ConsignmentTrackingPage() {
     { key: 'endsAt', header: 'Hết hạn', render: item => date(item.endsAt), cellClassName: 'whitespace-nowrap' },
     { key: 'estimatedPayout', header: 'Dự kiến nhận', render: item => <strong className="whitespace-nowrap text-brand-highlight">{money(item.estimatedPayout)}</strong> },
     { key: 'settledAmount', header: 'Đã quyết toán', render: item => <strong className="whitespace-nowrap text-state-success-strong">{money(item.settledAmount)}</strong> },
+    {
+      key: 'payoutStatus',
+      header: 'Tình trạng giải ngân',
+      render: item => {
+        const summary = getContractPayoutSummary(payoutsByContractId.get(item.contractId) ?? []);
+        return (
+          <div className="space-y-1">
+            <Badge variant={summary.variant}>{summary.label}</Badge>
+            {summary.subLabel && <p className="whitespace-nowrap text-xs text-muted">{summary.subLabel}</p>}
+          </div>
+        );
+      },
+    },
     { key: 'action', header: 'Thao tác', render: item => <TableDetailButton onClick={() => openContract(item.contractId)} /> },
   ];
   useEffect(() => {
@@ -72,15 +134,21 @@ export function ConsignmentTrackingPage() {
       inFlight = true;
       if (!background) { setLoading(true); setError(null); }
       try {
-        const result = await searchMyConsignments({
-          query: filters.query || undefined, status: filters.status === 'all' ? undefined : filters.status,
-          signedFrom: filters.signedFrom || undefined, signedTo: filters.signedTo || undefined,
-          expiresFrom: filters.expiresFrom || undefined, expiresTo: filters.expiresTo || undefined,
-          page, pageSize: CONTRACTS_PER_PAGE,
-        }, controller.signal);
+        const [result, payoutList] = await Promise.all([
+          searchMyConsignments({
+            query: filters.query || undefined, status: filters.status === 'all' ? undefined : filters.status,
+            signedFrom: filters.signedFrom || undefined, signedTo: filters.signedTo || undefined,
+            expiresFrom: filters.expiresFrom || undefined, expiresTo: filters.expiresTo || undefined,
+            page, pageSize: CONTRACTS_PER_PAGE,
+          }, controller.signal),
+          customerPayoutsApi.list(controller.signal).catch(() => null),
+        ]);
         if (controller.signal.aborted) return;
         if (result.totalPages > 0 && page > result.totalPages) { setPage(result.totalPages); return; }
         setData(current => JSON.stringify(current) === JSON.stringify(result) ? current : result);
+        if (payoutList) {
+          setPayouts(current => JSON.stringify(current) === JSON.stringify(payoutList) ? current : payoutList);
+        }
         setError(null);
       } catch (err: unknown) {
         if (!controller.signal.aborted && !background) setError((err as { response?: { status?: number } }).response?.status ?? 0);
@@ -136,6 +204,6 @@ export function ConsignmentTrackingPage() {
         {loading ? <div className="p-5"><SkeletonLoading variant="table" label="Đang tải các đợt ký gửi..." /></div> : error !== null ? <div className="p-5"><ErrorState title={error === 403 ? 'Bạn không có quyền truy cập' : 'Không thể tải các đợt ký gửi'} description={error === 403 ? 'Tài khoản hoặc hồ sơ khách hàng của bạn không đủ điều kiện truy cập.' : 'Vui lòng kiểm tra kết nối và thử lại.'} onRetry={error === 403 ? undefined : () => setRefreshKey(key => key + 1)} /></div> : data.items.length === 0 ? <div className="p-5"><EmptyState title="Không tìm thấy đợt ký gửi" description="Thử thay đổi hoặc xóa bộ lọc." /></div> : <><p className="px-4 py-2 text-right text-xs text-muted sm:hidden">Vuốt ngang để xem bảng</p><Table className="rounded-none border-0 !bg-white [&_thead]:!bg-surface-dashboard/70 [&_thead]:!text-text-secondary" columns={columns} data={data.items} rowKey="contractId" selectedRowKey={selectedContractId} onRowClick={item => setSelectedContractId(item.contractId)} />{data.totalPages > 1 && <div className="border-t border-border px-4 py-4"><Pagination page={page} totalPages={data.totalPages} onPageChange={nextPage => { setPage(nextPage); setSelectedContractId(null); setDetailsOpen(false); }} aria-label="Phân trang đợt ký gửi" /></div>}</>}
       </section>
     </>}
-    {selectedItem && <ConsignmentDetailsModal key={selectedItem.contractId} item={selectedItem} onClose={() => setDetailsOpen(false)} />}
+    {selectedItem && <ConsignmentDetailsModal key={selectedItem.contractId} item={selectedItem} onClose={() => setDetailsOpen(false)} onPayoutConfirmed={() => setRefreshKey(key => key + 1)} />}
   </div>;
 }

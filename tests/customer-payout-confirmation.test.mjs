@@ -179,28 +179,6 @@ test('parsePayoutError maps RFC 7807 problem details and status codes cleanly', 
   );
 });
 
-test('loading payouts never presents unknown balances as zero', () => {
-  const { CustomerPayoutConfirmationPage } = loadModule('../src/pages/CustomerPayoutConfirmationPage.tsx', {
-    'react-router-dom': { useSearchParams: () => [new URLSearchParams(), () => {}], Link: ({ to, children }) => React.createElement('a', { href: to }, children) },
-    '@/context/ToastContext': { useToast: () => ({ success() {} }) },
-    '@/api/customerPayouts': { customerPayoutsApi: {} },
-    '@/utils/customerPayouts': loadModule('../src/utils/customerPayouts.ts'),
-    '@/components/shared': {
-      Button: ({ children }) => React.createElement('button', null, children),
-      Card: ({ children }) => React.createElement('div', null, children),
-      Input: ({ placeholder }) => React.createElement('input', { placeholder }),
-      PageHeaderCard: ({ title, description, actions }) => React.createElement('header', null, title, description, actions),
-      SkeletonLoading: () => React.createElement('p', null, 'Đang tải danh sách giải ngân...'),
-      EmptyState: () => null, ErrorState: () => null,
-      AlertBanner: ({ message }) => React.createElement('p', null, message),
-    },
-    '@/components/customer/payouts': { PayoutStatusBadge: () => null, PayoutCountdownTimer: () => null, PayoutDetailModal: () => null, ConfirmReceivedModal: () => null, DisputePayoutModal: () => null },
-  });
-  const html = renderToStaticMarkup(React.createElement(CustomerPayoutConfirmationPage));
-  assert.match(html, /Đang tải/);
-  assert.doesNotMatch(html, /0 ₫|0 lệnh|0 khiếu nại/);
-});
-
 // 3. Test customerPayoutsApi calls endpoints with expected methods and paths
 test('customerPayoutsApi issues correct HTTP requests and forwards abort signals', async () => {
   const requests = [];

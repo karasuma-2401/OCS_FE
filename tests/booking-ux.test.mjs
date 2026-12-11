@@ -18,7 +18,9 @@ function load(path, deps = {}) {
 const validation = load('../src/utils/validation.ts');
 const baseDeps = {
   'lucide-react': new Proxy({}, { get: () => () => null }),
+  'react-router-dom': { Link: ({ to, children }) => React.createElement('a', { href: to }, children) },
   '@/api/appointmentApi': { appointmentApi: {} },
+  '@/api/auth': { parseProblemDetails: (e) => e?.message ?? 'error' },
   '@/context/ToastContext': { useToast: () => ({ success() {}, error() {} }) },
   '@/utils/validation': validation,
   '@/components/shared': { Button: 'button', Modal: () => null, SkeletonLoading: () => null, AlertBanner: () => null },

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, CalendarDays, ArrowUpRight, ClipboardList, CreditCard } from 'lucide-react';
+import { Bell, CalendarDays, ArrowUpRight, ClipboardList } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useNotificationCenter } from '@/context/NotificationContext';
@@ -32,7 +32,6 @@ export function ProfilePage() {
   const shortcuts = customer ? [
     { to: '/my-consignments', title: 'Hàng ký gửi', icon: ClipboardList },
     { to: '/appointments', title: 'Lịch hẹn', icon: CalendarDays },
-    { to: '/my-payouts', title: 'Thanh toán', icon: CreditCard },
   ] : [
     { to: firstAllowedScreen(user?.permissions ?? []) ?? '/', title: 'Không gian làm việc', icon: ClipboardList },
   ];

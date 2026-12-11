@@ -110,7 +110,7 @@ export const ShopDashboardPage: React.FC<ShopDashboardPageProps> = ({ initialTab
   }
 
   return (
-    <div className={`flex min-h-screen flex-col gap-4 bg-surface-dashboard px-3 pt-[11px] lg:flex-row lg:items-start ${activeTab === 'pos' ? 'pb-3' : 'pb-12'}`}>
+    <div className={`flex min-h-screen flex-col gap-4 bg-white px-3 pt-[11px] lg:flex-row lg:items-start ${activeTab === 'pos' ? 'pb-3' : 'pb-12'}`}>
       <ShopNavBar
         activeItem={activeTab}
         showAccounts={canOpenScreen('accounts')}
