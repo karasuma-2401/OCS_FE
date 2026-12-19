@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { BarChart3, Users } from 'lucide-react';
 import ShopNavBar, { type ShopNavItem } from '@/components/layout/shop/ShopNavBar';
+import { SHOP_FRAME_CLASS, SHOP_MAIN_CLASS } from '@/components/layout/shop/ShopPageFrame';
 import { useAuth } from '@/context/AuthContext';
 import { Card, PageHeaderCard } from '@/components/shared';
 import { AppointmentManagement } from '@/components/shop/AppointmentManagement';
@@ -110,7 +111,7 @@ export const ShopDashboardPage: React.FC<ShopDashboardPageProps> = ({ initialTab
   }
 
   return (
-    <div className="flex min-h-screen flex-col gap-4 bg-white lg:flex-row lg:items-start">
+    <div className={SHOP_FRAME_CLASS}>
       <ShopNavBar
         activeItem={activeTab}
         showAccounts={canOpenScreen('accounts')}
@@ -137,7 +138,7 @@ export const ShopDashboardPage: React.FC<ShopDashboardPageProps> = ({ initialTab
         }}
       />
 
-      <main className={`mx-auto w-full max-w-7xl min-w-0 flex-1 text-text-primary ${activeTab === 'pos' ? 'p-4 sm:px-6 sm:py-4' : 'p-4 sm:p-6 lg:p-8'}`}>
+      <main className={SHOP_MAIN_CLASS}>
         {activeTab !== 'consignment' && <h1 className="sr-only">{currentTabInfo.title}</h1>}
 
         {logoutError && <p role="alert" className="mb-4 text-sm text-red-700">Không thể đăng xuất. Vui lòng thử lại.</p>}

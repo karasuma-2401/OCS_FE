@@ -57,3 +57,13 @@ test('expiry has its own sidebar link and selected state', () => {
   assert.match(html, /Xử Lý Hàng Hết Hạn/);
   assert.match(html, /href="\/shop\/inventory"/);
 });
+
+test('collapsed navigation persists when switching between staff pages', () => {
+  const originalWindow = globalThis.window;
+  globalThis.window = { sessionStorage: { getItem: key => key === 'ocs:shop-nav-collapsed' ? 'true' : null } };
+  try {
+    const html = renderToStaticMarkup(React.createElement(ShopNavBar, { allowedItems: ['inventory'] }));
+    assert.match(html, /aria-label="Mở rộng thanh điều hướng"/);
+    assert.match(html, /lg:w-16/);
+  } finally { globalThis.window = originalWindow; }
+});

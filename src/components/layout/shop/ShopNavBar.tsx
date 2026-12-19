@@ -120,7 +120,12 @@ export default function ShopNavBar({
 }: ShopNavBarProps) {
   const [selected, setSelected] = useState<ShopNavId>(initialActive);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return typeof window !== 'undefined' && window.sessionStorage.getItem('ocs:shop-nav-collapsed') === 'true'; } catch { return false; }
+  });
+  useEffect(() => {
+    try { window.sessionStorage.setItem('ocs:shop-nav-collapsed', String(collapsed)); } catch { /* Storage may be unavailable. */ }
+  }, [collapsed]);
   const navigationRef = useRef<HTMLElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
   const accountButtonRef = useRef<HTMLButtonElement>(null);

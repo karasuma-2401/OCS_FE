@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "./styles/theme.css";
 
+html { scrollbar-gutter: stable; }
+
 html,
 body {
   background-color: #ffffff;

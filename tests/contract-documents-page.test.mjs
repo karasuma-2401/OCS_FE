@@ -26,6 +26,7 @@ test('ContractPageLayout renders ShopNavBar as direct flex child so sticky sideb
       useNavigate: () => () => {},
     },
     './customers/CustomerReturnButton': { CustomerReturnButton: () => null },
+    '@/components/layout/shop/ShopPageFrame': compile('../src/components/layout/shop/ShopPageFrame.ts'),
     '@/components/layout/shop/ShopNavBar': {
       default: ({ className }) => React.createElement('header', { 'data-navbar': className || '' }, 'Sidebar'),
     },
@@ -40,16 +41,18 @@ test('ContractPageLayout renders ShopNavBar as direct flex child so sticky sideb
     },
     '@/components/shared': {
       AlertBanner: () => null,
-      PageHeaderCard: ({ title }) => React.createElement('div', null, title),
+      PageHeaderCard: ({ title, actions }) => React.createElement('div', { 'data-page-header': true }, title, actions),
     },
   });
 
   const html = renderToStaticMarkup(
-    React.createElement(ContractPageLayout, { title: 'Quản lý hợp đồng' }, React.createElement('section', null, 'Nội dung')),
+    React.createElement(ContractPageLayout, { title: 'Quản lý hợp đồng', backTo: '/shop/consignment', backLabel: 'Tiếp nhận ký gửi' }, React.createElement('section', null, 'Nội dung')),
   );
 
   // ShopNavBar (<header>) must be an immediate child of the outer flex container, not wrapped in an intermediate <div>
   assert.match(html, /^<div class="[^"]*lg:flex-row lg:items-start[^"]*"><header data-navbar="print:hidden">Sidebar<\/header><main/);
+  assert.match(html, /<main class="[^"]*max-w-7xl[^"]*p-4 sm:p-6 lg:p-8/);
+  assert.match(html, /data-page-header="true"[^>]*>Quản lý hợp đồng<a href="\/shop\/consignment">Tiếp nhận ký gửi<\/a>/);
 });
 
 test('ContractListPage displays contract details in a modal with print actions', () => {

@@ -3,6 +3,7 @@ import { CustomerReturnButton } from './customers/CustomerReturnButton';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, FileText } from 'lucide-react';
 import ShopNavBar from '@/components/layout/shop/ShopNavBar';
+import { SHOP_FRAME_CLASS, SHOP_MAIN_CLASS } from '@/components/layout/shop/ShopPageFrame';
 import { AlertBanner, PageHeaderCard } from '@/components/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useAuth } from '@/context/AuthContext';
@@ -13,7 +14,6 @@ export function ContractPageLayout({
   description,
   backTo,
   backLabel = 'Quay lại',
-  wide = false,
   activeItem = 'consignment',
   icon,
   headerActions,
@@ -24,7 +24,6 @@ export function ContractPageLayout({
   description?: string;
   backTo?: string;
   backLabel?: string;
-  wide?: boolean;
   activeItem?: ShopNavId | null;
   icon?: ReactNode;
   headerActions?: ReactNode;
@@ -41,7 +40,7 @@ export function ContractPageLayout({
   const [logoutError, setLogoutError] = useState(false);
   const canOpen = (id: ShopNavId) => id === 'dashboard' || (hasPermission(screenPermissions[id]) && (!screenRequirements[id] || hasPermission(screenRequirements[id])));
   return (
-    <div className="flex min-h-screen flex-col gap-4 bg-white px-3 pb-12 pt-[11px] lg:flex-row lg:items-start print:m-0 print:min-h-0 print:block print:bg-white print:p-0">
+    <div className={`${SHOP_FRAME_CLASS} print:m-0 print:min-h-0 print:block print:bg-white print:p-0`}>
       <ShopNavBar
         className="print:hidden"
         activeItem={isNotificationsRoute ? null : activeItem}
@@ -69,24 +68,16 @@ export function ContractPageLayout({
           }
         }}
       />
-      <main className={`mx-auto w-full max-w-7xl min-w-0 flex-1 p-4 sm:p-6 text-text-primary print:m-0 print:p-0 print:w-full print:max-w-none ${wide ? '!max-w-none' : ''}`}>
+      <main className={`${SHOP_MAIN_CLASS} print:m-0 print:p-0 print:w-full print:max-w-none`}>
       {title && <h1 className="sr-only">{title}</h1>}
       <CustomerReturnButton />
-      {backTo && (
-        <div className="mb-4 print:hidden">
-          <Link to={backTo} className="inline-flex items-center gap-1.5 rounded-control px-2 py-1 -ml-2 text-sm font-semibold text-brand-highlight transition-colors hover:bg-brand-pink-light hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-brand-pink-focus">
-            <ArrowLeft size={16} aria-hidden="true" />
-            <span>{backLabel}</span>
-          </Link>
-        </div>
-      )}
       {title && (
         <div className="mb-5 print:hidden">
           <PageHeaderCard
             icon={icon ?? <FileText size={22} aria-hidden="true" />}
             title={headerTitleSuffix ? <span className="inline-flex flex-wrap items-center gap-3"><span>{title}</span>{headerTitleSuffix}</span> : title}
             description={description ?? ''}
-            actions={headerActions}
+            actions={<>{backTo && <Link to={backTo} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-brand-lavender bg-paper px-4 py-3 text-sm font-bold text-brand-ink transition hover:border-brand-pink hover:bg-brand-pink-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-pink-focus"><ArrowLeft size={16} aria-hidden="true" />{backLabel}</Link>}{headerActions}</>}
           />
         </div>
       )}
